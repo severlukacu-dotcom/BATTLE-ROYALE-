@@ -44,11 +44,13 @@ struct ArenaView: UIViewRepresentable {
         private var ultraFailed = false
         private var missingDrawableFrames = 0
         private var budgetCheck: CFTimeInterval = 0
+        private var thermalHoldUntil: CFTimeInterval = 0
         private var heavyRendering = true
         var paused: Bool = false {
             didSet {
                 link?.isPaused = paused
                 native?.isPlaying = !paused
+                if paused { ultra?.interrupt() }
             }
         }
 
@@ -75,7 +77,9 @@ struct ArenaView: UIViewRepresentable {
         private func configure() {
             guard let host else { return }
             heavyRendering = ArenaQuality.allowsHeavyRendering
-            if session.preferences.wantsUltra && heavyRendering && !ultraFailed,
+            let now = CACurrentMediaTime()
+            if !heavyRendering { thermalHoldUntil = now + 8 }
+            if session.preferences.wantsUltra && heavyRendering && now >= thermalHoldUntil && !ultraFailed,
                let device = ArenaQuality.ultraDevice {
                 if ultra == nil {
                     ultra = UltraSurface(device: device, world: session.world)
@@ -102,6 +106,7 @@ struct ArenaView: UIViewRepresentable {
                 install(view, in: host)
                 native = view
             }
+            if ultra == nil { session.world.useUltraShadowBudget(nil) }
             let fps = ultra == nil && session.preferences.highFrameRate && heavyRendering ? 60 : 30
             native?.preferredFramesPerSecond = fps
             link?.preferredFramesPerSecond = fps
@@ -121,7 +126,12 @@ struct ArenaView: UIViewRepresentable {
                 configure()
             }
             guard let ultra else { return }
-            if ultra.draw(at: session.presentationTime) {
+            if ultra.isBroken {
+                ultraFailed = true
+                configure()
+                return
+            }
+            if ultra.draw(at: session.presentationTime, displayedAt: link.timestamp) {
                 missingDrawableFrames = 0
             } else if host?.window != nil {
                 missingDrawableFrames += 1
@@ -138,14 +148,18 @@ private final class UltraSurface: NSObject, MTKViewDelegate {
     let view: MTKView
     private let renderer: SCNRenderer
     private let queue: MTLCommandQueue
-    private let inFlight = DispatchSemaphore(value: 1)
-    private var renderFailed = false
+    private weak var world: ArenaScene?
+    private var rendering = false
+    private(set) var isBroken = false
+    private var budget = UltraFrameBudget()
     private var frameTime: TimeInterval = 0
     private var frameAccepted = false
+    private var sampleGeneration = 0
 
     init?(device: MTLDevice, world: ArenaScene) {
         guard let queue = device.makeCommandQueue() else { return nil }
         self.queue = queue
+        self.world = world
         renderer = SCNRenderer(device: device, options: nil)
         renderer.scene = world.scene
         renderer.pointOfView = world.camera
@@ -161,45 +175,53 @@ private final class UltraSurface: NSObject, MTKViewDelegate {
         view.clearColor = MTLClearColorMake(0.025, 0.035, 0.05, 1)
     }
 
-    func draw(at time: TimeInterval) -> Bool {
-        let bounds = view.bounds.size
-        guard !renderFailed, bounds.width > 0, bounds.height > 0 else { return false }
-        // Lock the drawable to UHD while retaining the actual display aspect ratio.
-        let aspect = bounds.width / bounds.height
-        let size = CGSize(width: min(3840, (2160 * aspect).rounded()),
-                          height: min(2160, (3840 / aspect).rounded()))
+    func interrupt() {
+        sampleGeneration += 1
+        budget.interrupt()
+    }
+
+    func draw(at time: TimeInterval, displayedAt timestamp: TimeInterval) -> Bool {
+        guard !isBroken, view.window != nil else { return false }
+        if rendering {
+            budget.missedFrame(at: timestamp)
+            return true
+        }
+        let size = budget.drawable(for: view.bounds.size)
+        guard size.width > 0, size.height > 0 else { return false }
         if view.drawableSize != size { view.drawableSize = size }
+        world?.useUltraShadowBudget(budget.reduced)
         frameTime = time
         frameAccepted = false
         view.draw()
         return frameAccepted
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
-        // SceneKit receives the current drawable's aspect ratio with each pass.
-    }
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        // Skip a frame if the GPU is still busy instead of blocking touch input.
-        guard inFlight.wait(timeout: .now()) == .success else {
-            frameAccepted = true
-            return
-        }
-        guard let buffer = queue.makeCommandBuffer(),
+        let started = CACurrentMediaTime()
+        guard !rendering,
+              let buffer = queue.makeCommandBuffer(),
               let pass = view.currentRenderPassDescriptor,
-              let drawable = view.currentDrawable else {
-            inFlight.signal()
-            return
-        }
+              let drawable = view.currentDrawable else { return }
+        rendering = true
+        let generation = sampleGeneration
         let size = CGSize(width: CGFloat(drawable.texture.width), height: CGFloat(drawable.texture.height))
         renderer.render(atTime: frameTime, viewport: CGRect(origin: .zero, size: size),
                         commandBuffer: buffer, passDescriptor: pass)
         buffer.present(drawable)
-        let semaphore = inFlight
         buffer.addCompletedHandler { [weak self] finished in
-            semaphore.signal()
-            if finished.status == .error {
-                DispatchQueue.main.async { [weak self] in self?.renderFailed = true }
+            let completed = CACurrentMediaTime()
+            let gpu = max(0, finished.gpuEndTime - finished.gpuStartTime)
+            let cost = max(gpu, completed - started)
+            let failed = finished.status == .error
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.rendering = false
+                self.isBroken = failed
+                if !failed && generation == self.sampleGeneration {
+                    self.budget.completed(cost: cost, at: completed)
+                }
             }
         }
         buffer.commit()

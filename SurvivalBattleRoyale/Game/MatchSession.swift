@@ -2,10 +2,16 @@ import SwiftUI
 import UIKit
 
 final class MatchAimOverlay: ObservableObject {
-    @Published private(set) var blocked = false
+    struct Display: Equatable {
+        var blocked = false
+        var scoped = false
+    }
 
-    func update(blocked next: Bool) {
-        if blocked != next { blocked = next }
+    @Published private(set) var display = Display()
+
+    func update(blocked: Bool, scoped: Bool) {
+        let next = Display(blocked: blocked, scoped: scoped)
+        if display != next { display = next }
     }
 }
 
@@ -41,6 +47,7 @@ final class MatchSession: ObservableObject {
         world = ArenaScene(simulation: simulation)
         audio.enabled = preferences.audio
         audio.haptics = preferences.haptics
+        audio.warmUp()
     }
 
     func setMovement(_ point: Point) {
@@ -51,7 +58,7 @@ final class MatchSession: ObservableObject {
     func look(delta: CGPoint, onFireButton: Bool) {
         guard !paused else { return }
         input.drag(Point(Float(delta.x), Float(delta.y)), sensitivity: preferences.sensitivity,
-                   aiming: simulation.state.aiming, onFireButton: onFireButton)
+                   aiming: simulation.state.aiming, scoped: world.scoped, onFireButton: onFireButton)
     }
 
     func firing(_ held: Bool) {
@@ -110,7 +117,7 @@ final class MatchSession: ObservableObject {
         world.render(state, events: events, firstPerson: firstPerson, delta: Float(frameDelta),
                      interpolation: Float(accumulator))
         updateAimIndicator()
-        audio.process(events, player: simulation.player, actors: state.actors, time: state.elapsed)
+        audio.process(events, player: simulation.player, arena: simulation.arena, time: state.elapsed)
         if state.elapsed - lastReadout >= 0.09 { publish() }
 
         if state.outcome != nil {
@@ -126,11 +133,12 @@ final class MatchSession: ObservableObject {
     private func updateAimIndicator() {
         let player = simulation.player
         guard player.alive, !player.parachute, player.equipped.firearm, let sight = world.sight else {
-            aimOverlay.update(blocked: false)
+            aimOverlay.update(blocked: false, scoped: false)
             return
         }
         let eye = SIMD3(player.position.x, player.eye, player.position.y)
-        aimOverlay.update(blocked: simulation.centeredAim(from: eye, through: sight, weapon: player.equipped).blocked)
+        let blocked = simulation.centeredAim(from: eye, through: sight, weapon: player.equipped).blocked
+        aimOverlay.update(blocked: blocked, scoped: world.scoped)
     }
 
     private func publish() {

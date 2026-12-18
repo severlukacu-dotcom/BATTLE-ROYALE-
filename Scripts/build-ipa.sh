@@ -44,7 +44,9 @@ plist="$bundle/Info.plist"
 test -f "$plist"
 test -f "$bundle/Assets.car"
 test -f "$bundle/PrivacyInfo.xcprivacy"
-test -f "$bundle/rifle.wav"
+for cue in rifle sniper_alt sniper_distant reload_sniper reload_pump impact; do
+  test -s "$bundle/$cue.wav"
+done
 python3 "$root/Scripts/CharacterArt/check_models.py" "$bundle"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$plist")" = APPL
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")" = iPhoneOS

@@ -14,8 +14,7 @@ struct MatchHUD: View {
             ZStack {
                 ArenaView(session: session).ignoresSafeArea()
                 TouchPad(kind: .look, session: session).ignoresSafeArea()
-                BattleReticle(overlay: session.aimOverlay, aiming: state.aiming,
-                              scoped: slot.weapon == .sniper)
+                BattleReticle(overlay: session.aimOverlay, aiming: state.aiming)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                 topHUD(compact: compact)
@@ -216,29 +215,77 @@ struct MatchHUD: View {
 private struct BattleReticle: View {
     @ObservedObject var overlay: MatchAimOverlay
     let aiming: Bool
-    let scoped: Bool
 
     var body: some View {
-        crosshair
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityHidden(true)
+        ZStack {
+            if overlay.display.scoped {
+                lens.transition(.opacity)
+            } else {
+                crosshair
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(.easeOut(duration: 0.13), value: overlay.display.scoped)
+        .accessibilityHidden(true)
+    }
+
+    private var lens: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let radius = min(size.width, size.height) * 0.43
+            let aperture = CGRect(x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
+            let glass = Path(ellipseIn: aperture)
+            var mask = Path(CGRect(origin: .zero, size: size))
+            mask.addEllipse(in: aperture)
+            context.fill(mask, with: .color(Color(red: 0.022, green: 0.032, blue: 0.041).opacity(0.97)),
+                         style: FillStyle(eoFill: true))
+            context.fill(glass, with: .radialGradient(Gradient(stops: [
+                .init(color: VIPTheme.mint.opacity(0.018), location: 0),
+                .init(color: VIPTheme.ink.opacity(0.037), location: 0.65),
+                .init(color: VIPTheme.ink.opacity(0.64), location: 1)
+            ]), center: center, startRadius: 0, endRadius: radius))
+            context.stroke(glass, with: .color(VIPTheme.muted.opacity(0.53)), lineWidth: 1)
+            context.stroke(Path(ellipseIn: aperture.insetBy(dx: 5, dy: 5)),
+                           with: .color(Color.black.opacity(0.48)), lineWidth: 2)
+
+            var lines = Path()
+            func segment(_ x: CGFloat, _ y: CGFloat, _ endX: CGFloat, _ endY: CGFloat) {
+                lines.move(to: CGPoint(x: center.x + x, y: center.y + y))
+                lines.addLine(to: CGPoint(x: center.x + endX, y: center.y + endY))
+            }
+            for sign: CGFloat in [-1, 1] {
+                segment(sign * 4, 0, sign * radius * 0.86, 0)
+                segment(0, sign * 4, 0, sign * radius * 0.86)
+                for tick in 1...5 {
+                    let distance = CGFloat(tick) * radius * 0.105 * sign
+                    let length: CGFloat = tick.isMultiple(of: 2) ? 4.8 : 2.6
+                    segment(distance, -length, distance, length)
+                    segment(-length, distance, length, distance)
+                }
+            }
+            context.stroke(lines, with: .color(.black.opacity(0.87)), lineWidth: 2.4)
+            context.stroke(lines, with: .color(VIPTheme.paper.opacity(0.75)), lineWidth: 0.8)
+            let dot: CGFloat = overlay.display.blocked ? 2.7 : 1.6
+            context.fill(Path(ellipseIn: CGRect(x: center.x-dot, y: center.y-dot, width: 2*dot, height: 2*dot)),
+                         with: .color(overlay.display.blocked ? VIPTheme.gold : VIPTheme.mint))
+        }
     }
 
     private var crosshair: some View {
         ZStack {
             if aiming {
                 Circle().strokeBorder(VIPTheme.mint.opacity(0.56), lineWidth: 1)
-                    .frame(width: scoped ? 54 : 29, height: scoped ? 54 : 29)
+                    .frame(width: 29, height: 29)
             }
             Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: -10)
             Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: 10)
             Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: -10)
             Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: 10)
-            Circle().fill(overlay.blocked ? VIPTheme.gold : VIPTheme.mint).frame(width: overlay.blocked ? 5 : 3, height: overlay.blocked ? 5 : 3)
+            Circle().fill(overlay.display.blocked ? VIPTheme.gold : VIPTheme.mint)
+                .frame(width: overlay.display.blocked ? 5 : 3, height: overlay.display.blocked ? 5 : 3)
         }
         .shadow(color: .black.opacity(0.8), radius: 1)
     }
-
 }
 
 private struct HUDButton: View {

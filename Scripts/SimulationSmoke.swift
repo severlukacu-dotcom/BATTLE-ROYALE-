@@ -9,6 +9,8 @@ struct SimulationSmoke {
         cameraAndLandscape()
         fireDragAndPosture()
         centeredSightAndWeaponMotion()
+        scopeAndAudio()
+        adaptiveRendering()
         print("Simulation smoke tests passed.")
     }
 
@@ -253,7 +255,7 @@ struct SimulationSmoke {
         let simulation = Simulation(config: .init(mode: .training), seed: 94)
         simulation.state.actors[0].position = .zero
         simulation.state.actors[0].yaw = 0
-        simulation.state.actors[0].slots.append(WeaponSlot(.sniper))
+        simulation.state.actors[0].slots.append(WeaponSlot(.rifle))
         simulation.state.actors[0].selected = simulation.player.slots.count - 1
         simulation.state.aiming = true
         simulation.state.pitch = 0
@@ -306,6 +308,78 @@ struct SimulationSmoke {
         }
         require(buckshot.count == 1 && buckshot[0].traces.count == 3,
                 "A shotgun trigger must emit a single animation and sound event with several impacts.")
+    }
+
+    static func scopeAndAudio() {
+        let simulation = Simulation(config: .init(mode: .training), seed: 56)
+        var actor = simulation.player
+        actor.slots.append(.init(.sniper))
+        actor.selected = actor.slots.count - 1
+        actor.position = .zero
+        actor.yaw = 0
+        let eye = SIMD3(actor.position.x, actor.eye, actor.position.y)
+        var rig = MatchCamera()
+        let plain = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: false,
+                               preferFirstPerson: false, delta: 1.0 / 30)
+        var aimed = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
+                               preferFirstPerson: false, delta: 1.0 / 30)
+        require(aimed.scoped && aimed.firstPerson && aimed.hideFollowedBody && aimed.position == eye,
+                "TPS sniper zoom did not enter an eye-anchored optical view.")
+        require(aimed.fieldOfView > 20.5 && aimed.fieldOfView < plain.fieldOfView,
+                "Sniper zoom did not transition toward the optical field of view.")
+        for _ in 0..<20 {
+            aimed = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
+                               preferFirstPerson: false, delta: 1.0 / 30)
+        }
+        let direction = (aimed.focus - aimed.position) / 32
+        require(abs(direction.y - sin(0.12)) < 0.0001 && abs(aimed.fieldOfView - 20.5) < 0.01,
+                "The scope center moved away from the actual shot axis.")
+
+        var input = TouchInput()
+        input.drag(Point(6, 8), sensitivity: 1, aiming: true, onFireButton: false)
+        let aimDrag = input.takeLook()
+        input.drag(Point(6, 8), sensitivity: 1, aiming: true, scoped: true, onFireButton: true)
+        let scopeDrag = input.takeLook()
+        require(scopeDrag.x < aimDrag.x && scopeDrag.y < 0, "Scoped touch precision or downward fire drag failed.")
+
+        actor.reload = 0.5
+        let reloading = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
+                                   preferFirstPerson: false, delta: 1.0 / 30)
+        require(!reloading.scoped && !reloading.firstPerson, "Reload did not restore the selected TPS camera.")
+
+        let right = ShotAcoustics.mix(origin: eye + SIMD3(17, 0, 0), listener: actor, local: false, occluded: false)
+        let left = ShotAcoustics.mix(origin: eye + SIMD3(-17, 0, 0), listener: actor, local: false, occluded: true)
+        let remote = ShotAcoustics.mix(origin: eye + SIMD3(77, 0, 0), listener: actor, local: false, occluded: false)
+        let local = ShotAcoustics.mix(origin: eye, listener: actor, local: true, occluded: false)
+        require(right!.pan > 0.8 && left!.pan < -0.8 && left!.distant && !right!.distant,
+                "Weapon audio did not pan or muffle according to the camera-relative shot.")
+        require(local!.pan == 0 && local!.gain > right!.gain && remote!.distant && remote!.gain < right!.gain,
+                "Distant weapon effects did not decay with distance.")
+        require(ShotAcoustics.mix(origin: eye + SIMD3(0, 0, 125), listener: actor, local: false, occluded: false) == nil,
+                "Out-of-range weapon audio was not culled.")
+    }
+
+    static func adaptiveRendering() {
+        var budget = UltraFrameBudget()
+        require(budget.drawable(for: CGSize(width: 1600, height: 900)) == CGSize(width: 3840, height: 2160),
+                "Full-width Ultra should reach 4K for 16:9.")
+        let wide = CGSize(width: 852, height: 393)
+        let uhd = budget.drawable(for: wide)
+        require(uhd.width == 3840 && abs(uhd.width / uhd.height - wide.width / wide.height) < 0.002,
+                "Ultra altered the device's viewport aspect ratio.")
+        for frame in 0..<34 {
+            let time = Double(frame) / 30
+            budget.completed(cost: 0.039, at: time)
+            if frame.isMultiple(of: 3) { budget.missedFrame(at: time) }
+        }
+        let reduced = budget.width
+        require(reduced < 3840 && reduced >= 1920 && budget.reduced, "Sustained render stalls did not lower the drawable.")
+        for frame in 34..<85 { budget.completed(cost: 0.017, at: Double(frame) / 30) }
+        require(budget.width == reduced, "Ultra increased resolution without sustained headroom.")
+        for frame in 85..<500 { budget.completed(cost: 0.017, at: Double(frame) / 30) }
+        require(budget.width > reduced && budget.width <= 3840, "Ultra did not recover resolution after idle load.")
+        budget.interrupt()
+        require(budget.drawable(for: .zero) == .zero, "An empty drawable should not trigger a render.")
     }
 
     static func modes() {

@@ -35,6 +35,14 @@ Kho đồ có mô hình 3D xoay được cho cả bảy trang bị. Cùng một 
 
 Trong **Cài đặt**, bật **Ultra 4K · 30 FPS** trên thiết bị hỗ trợ để tạo khung dựng hình Metal tối đa 3840 × 2160. iPhone màn hình rộng dùng 3840 pixel ngang, với chiều cao theo tỷ lệ màn hình. SceneKit dựng 3D vào drawable Metal này, sau đó iOS hiển thị ở độ phân giải vật lý của màn hình. HUD vẫn dùng độ phân giải giao diện iPhone. Chế độ mặc định dùng độ phân giải gốc. Ultra tự chuyển về chế độ gốc khi máy quá nóng hoặc bật chế độ nguồn điện thấp. 30 FPS là mục tiêu, hiệu năng cần đo trên máy thật.
 
+## Ống ngắm và Ultra thích ứng ở bản 1.5
+
+Khi dùng **Ngắm** với sniper, camera chuyển vào ống ngắm tròn. Tâm nằm giữa màn hình ở mọi độ phân giải và chuyển vàng khi vật cản che đường bắn. Độ nhạy vuốt trong ống ngắm thấp hơn để chỉnh tâm chính xác. Bạn vẫn có thể kéo nút bắn xuống để ghìm tâm. Trong lúc nạp đạn, game trở về góc nhìn đã chọn.
+
+Ultra dùng thời gian dựng hình và số khung lỡ để điều chỉnh độ phân giải theo bậc, ưu tiên mục tiêu 30 FPS. Chất lượng giảm sớm khi GPU quá tải và tăng lại sau vài giây ổn định. Mức tối đa là 3840 × 2160 trên khung 16:9. Khi tải cao, game giảm chi phí bóng đổ và bớt cỏ ở xa. Nếu máy quá nóng hoặc bật tiết kiệm pin, chế độ dựng hình gốc sẽ thay thế Ultra. FPS thực tế phụ thuộc thiết bị.
+
+Âm thanh súng là hiệu ứng tổng hợp riêng cho game. Mỗi loại có nhiều biến thể, tiếng vang và âm sắc xa trầm hơn. Âm lượng giảm theo khoảng cách, hướng âm di chuyển trái/phải theo góc nhìn và tiếng bắn bị giảm khi có vật cản. Âm thay đạn riêng của sniper và shotgun theo thời lượng hoạt ảnh.
+
 ## Đưa source lên GitHub
 
 1. Giải nén ZIP và mở thư mục **SurvivalBattleRoyale**, nơi chứa project Xcode, README và thư mục ẩn `.github`.

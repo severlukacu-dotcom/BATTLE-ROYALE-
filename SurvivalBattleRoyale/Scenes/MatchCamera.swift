@@ -15,6 +15,7 @@ struct MatchCameraFrame {
     let focus: SIMD3<Float>
     let fieldOfView: Float
     let firstPerson: Bool
+    let scoped: Bool
     let hideFollowedBody: Bool
     let sight: CameraSight
 }
@@ -30,8 +31,10 @@ struct MatchCamera {
 
     mutating func update(arena: Arena, subject: Actor, pitch: Float, aiming: Bool,
                          preferFirstPerson: Bool, delta: Float) -> MatchCameraFrame {
-        let firstPerson = preferFirstPerson && subject.alive && !subject.parachute
-        let reset = subjectID != subject.id || wasFirstPerson != firstPerson
+        let scope = aiming && subject.equipped == .sniper && subject.reload <= 0 && subject.alive && !subject.parachute
+        let firstPerson = (preferFirstPerson || scope) && subject.alive && !subject.parachute
+        let changedSubject = subjectID != subject.id
+        let reset = changedSubject || wasFirstPerson != firstPerson
         subjectID = subject.id
         wasFirstPerson = firstPerson
 
@@ -43,17 +46,17 @@ struct MatchCamera {
         let sine = sin(looking)
         let ray = SIMD3(forward.x * cosine, sine, forward.y * cosine)
 
-        let wantedFOV: Float = subject.parachute ? 72 : aiming ? (subject.equipped == .sniper ? 31 : 46) : 64
+        let wantedFOV: Float = subject.parachute ? 72 : scope ? 20.5 : aiming ? 46 : 64
         let frame = bounded(delta, 0, 0.067)
-        fieldOfView += (wantedFOV - fieldOfView) * (reset ? 1 : 1 - exp(-14 * frame))
+        fieldOfView += (wantedFOV - fieldOfView) * (changedSubject ? 1 : 1 - exp(-16 * frame))
         let response: Float = reset ? 1 : 1 - exp(-13 * frame)
         let wantedHeight = subject.eye - subject.altitude
         eyeHeight += (wantedHeight - eyeHeight) * response
-        let anchor = SIMD3(eye.x, subject.altitude + eyeHeight, eye.z)
+        let anchor = scope ? eye : SIMD3(eye.x, subject.altitude + eyeHeight, eye.z)
 
         if firstPerson {
             return MatchCameraFrame(position: anchor, focus: anchor + ray * 32, fieldOfView: fieldOfView,
-                                    firstPerson: true, hideFollowedBody: true,
+                                    firstPerson: true, scoped: scope, hideFollowedBody: true,
                                     sight: CameraSight(position: anchor, direction: ray))
         }
 
@@ -91,7 +94,7 @@ struct MatchCamera {
         bodyHidden = !subject.parachute && boom < (!reset && bodyHidden ? 0.98 : 0.81)
 
         return MatchCameraFrame(position: position, focus: position + ray * 32, fieldOfView: fieldOfView,
-                                firstPerson: false, hideFollowedBody: bodyHidden,
+                                firstPerson: false, scoped: false, hideFollowedBody: bodyHidden,
                                 sight: CameraSight(position: position, direction: ray))
     }
 

@@ -5,6 +5,7 @@ final class ArenaScene {
     let scene = SCNScene()
     let camera = SCNNode()
     private(set) var sight: CameraSight?
+    private(set) var scoped = false
     private let arena: Arena
     private let landscape: ArenaLandscape
     private var cameraRig = MatchCamera()
@@ -58,6 +59,10 @@ final class ArenaScene {
         update(simulation.state, firstPerson: false, delta: 0, interpolation: 0)
     }
 
+    func useUltraShadowBudget(_ reduced: Bool?) {
+        landscape.useUltraShadowBudget(reduced)
+    }
+
     func shotCamera(firstPerson: Bool) -> ShotCameraRequest {
         ShotCameraRequest(rig: cameraRig, firstPerson: firstPerson)
     }
@@ -74,7 +79,7 @@ final class ArenaScene {
         for event in events {
             switch event {
             case let .shot(shot):
-                let localFPS = firstPerson && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
+                let localFPS = (firstPerson || scoped) && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
                 let weapon = localFPS ? (viewModel.isHidden ? nil : viewWeapon) : actors[shot.actor].mountedWeapon
                 effects.shot(shot, weapon: weapon?.weapon == shot.weapon ? weapon : nil,
                              viewer: viewer, firstPerson: localFPS)
@@ -143,14 +148,16 @@ final class ArenaScene {
         }
 
         sight = frame.sight
+        scoped = frame.scoped
         camera.simdPosition = frame.position
         camera.simdLook(at: frame.focus)
         camera.camera?.fieldOfView = CGFloat(frame.fieldOfView)
-        renderViewWeapon(player, time: renderTime, interpolation: interpolation, visible: frame.firstPerson, aiming: aiming)
+        renderViewWeapon(player, time: renderTime, interpolation: interpolation,
+                         visible: frame.firstPerson && !frame.scoped, aiming: aiming)
     }
 
     private func renderViewWeapon(_ player: Actor, time: Float, interpolation: Float, visible: Bool, aiming: Bool) {
-        viewModel.isHidden = !visible || (aiming && player.equipped == .sniper && player.reload <= 0)
+        viewModel.isHidden = !visible
         guard !viewModel.isHidden else { return }
         if viewWeapon?.weapon != player.equipped {
             viewWeapon?.root.removeFromParentNode()

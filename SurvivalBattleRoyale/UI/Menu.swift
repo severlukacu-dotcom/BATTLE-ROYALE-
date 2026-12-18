@@ -354,7 +354,7 @@ private struct Settings: View {
                     .disabled(ArenaQuality.ultraDevice == nil)
                 Text(ArenaQuality.ultraDevice == nil
                      ? "Ultra cần iPhone có GPU A14 trở lên và tối thiểu 4 GB RAM."
-                     : "Ultra dựng hình tối đa 3840 × 2160 theo tỷ lệ màn hình. Game tự hạ độ phân giải khi máy nóng hoặc bật chế độ nguồn điện thấp.")
+                     : "Dựng hình tối đa 3840 × 2160. Game tự điều chỉnh độ phân giải theo tải GPU và trở về chế độ gốc khi máy quá nóng hoặc bật tiết kiệm pin.")
                     .font(.system(size: 10))
                     .foregroundColor(VIPTheme.muted)
                 Toggle("Bắt đầu với góc nhìn FPS", isOn: $store.preferences.firstPerson)

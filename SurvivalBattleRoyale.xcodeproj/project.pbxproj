@@ -10,17 +10,31 @@
 		187D49B4DEFEF291BCCF3DD4 /* MatchStore.swift */ = {isa = PBXBuildFile; fileRef = 8CAA6E010FEE63848707DD5F /* MatchStore.swift */; };
 		BC0987D46077C5B0C3F08F8D /* SurvivalApp.swift */ = {isa = PBXBuildFile; fileRef = D7147BE858860C10E9456E0E /* SurvivalApp.swift */; };
 		43DA8760D58CA548239E2086 /* MatchAudio.swift */ = {isa = PBXBuildFile; fileRef = 07A47F282AAC1295DE15D770 /* MatchAudio.swift */; };
+		7F9B76E3D4DDF82FA27C3342 /* ShotAcoustics.swift */ = {isa = PBXBuildFile; fileRef = 442828BAB7A9987BB282BF90 /* ShotAcoustics.swift */; };
 		14DBD85524FC00C165F230F6 /* damage.wav */ = {isa = PBXBuildFile; fileRef = DF99718AE9F4A9F37777A942 /* damage.wav */; };
 		D0C0DC7CFC9470AD130A92CD /* grenade.wav */ = {isa = PBXBuildFile; fileRef = 6300445A9DFF283A45458CD8 /* grenade.wav */; };
+		57F92FE7BBC30B5F98D0F1A0 /* impact.wav */ = {isa = PBXBuildFile; fileRef = 17EC2D2512CA73413D6DD9EB /* impact.wav */; };
 		EBB9E98136FA3B753057E4E9 /* melee.wav */ = {isa = PBXBuildFile; fileRef = 9749F8AC67FFB3B985E15925 /* melee.wav */; };
 		92CA0027CBB6BE6D0E297683 /* nova.wav */ = {isa = PBXBuildFile; fileRef = 0572F709650C6AA913CDE99C /* nova.wav */; };
 		EC31E4FED4E9E6EE1D3A38FD /* pickup.wav */ = {isa = PBXBuildFile; fileRef = 6DFBF59C05D01D69D885DA07 /* pickup.wav */; };
 		0E0E72646E7CF8B0B693420B /* pistol.wav */ = {isa = PBXBuildFile; fileRef = A33A10AF6F4CBDB7EF832444 /* pistol.wav */; };
+		1CA00544572E1A4FD4FF8E49 /* pistol_alt.wav */ = {isa = PBXBuildFile; fileRef = 10951FC5A667584D186E0A60 /* pistol_alt.wav */; };
+		6A3BEAD665B4D6AFD91A3610 /* pistol_distant.wav */ = {isa = PBXBuildFile; fileRef = 888C290F601BED4A3DAFD3CA /* pistol_distant.wav */; };
 		63B6BE56A7D2B56485C24A3B /* reload.wav */ = {isa = PBXBuildFile; fileRef = F5A464F6714A165524C8AC93 /* reload.wav */; };
+		84EDB19E98C9B84B7717E2C6 /* reload_pump.wav */ = {isa = PBXBuildFile; fileRef = 91E5ED6CEC5124AF0C329873 /* reload_pump.wav */; };
+		7011B5E2A9B5260360C79ECE /* reload_sniper.wav */ = {isa = PBXBuildFile; fileRef = CF411FCA92525EE2326CA255 /* reload_sniper.wav */; };
 		C9BFDA11EEE32FE9D815C9C1 /* rifle.wav */ = {isa = PBXBuildFile; fileRef = 7FC14470F9412C6E3579633E /* rifle.wav */; };
+		AF3950865BF1E5C748CA385E /* rifle_alt.wav */ = {isa = PBXBuildFile; fileRef = 30E0F4A10C3EE6FF2B8717CB /* rifle_alt.wav */; };
+		0F8225D5CD35A28CCDB2A06B /* rifle_distant.wav */ = {isa = PBXBuildFile; fileRef = A58697E41C0F9F977CB966CF /* rifle_distant.wav */; };
 		4F9CA44689EF8598BDEE8B55 /* shotgun.wav */ = {isa = PBXBuildFile; fileRef = 0BE6C850887B52933E078311 /* shotgun.wav */; };
+		40A151269B438FAC5A0E71CD /* shotgun_alt.wav */ = {isa = PBXBuildFile; fileRef = 81D2E4C6ABAF20A5AF355738 /* shotgun_alt.wav */; };
+		AE6453824E21198DA892F5FE /* shotgun_distant.wav */ = {isa = PBXBuildFile; fileRef = 6325CC6E2B33CF05A60B23AA /* shotgun_distant.wav */; };
 		5FFBC7AA22DF71C0281A2B32 /* smg.wav */ = {isa = PBXBuildFile; fileRef = 99E00C68EF0315AA9806C9F3 /* smg.wav */; };
+		C483B15DF9880C908358571F /* smg_alt.wav */ = {isa = PBXBuildFile; fileRef = 673BADB25BCBA7C46A64442B /* smg_alt.wav */; };
+		9FADEDDDE098B0FDCA980415 /* smg_distant.wav */ = {isa = PBXBuildFile; fileRef = 295BC2FE7CB76D74F929AA5B /* smg_distant.wav */; };
 		8A6BF45CABA7F131E6A9DB05 /* sniper.wav */ = {isa = PBXBuildFile; fileRef = 2BD06D4DC8A1BF725DF31AA1 /* sniper.wav */; };
+		44FD391EA4686359028D1BD2 /* sniper_alt.wav */ = {isa = PBXBuildFile; fileRef = E98BC052E2BCD666BCBF4070 /* sniper_alt.wav */; };
+		3097A2696F0BC4375A2512E2 /* sniper_distant.wav */ = {isa = PBXBuildFile; fileRef = 0E9E5F413844F36C5AA29363 /* sniper_distant.wav */; };
 		8F1AEB372867509D20A4A6B7 /* CharacterModel.swift */ = {isa = PBXBuildFile; fileRef = B917EB9ED6AB2CEAAE244D84 /* CharacterModel.swift */; };
 		56D4DFB368916628A1888088 /* HumanoidMesh.swift */ = {isa = PBXBuildFile; fileRef = 2FDFA20C67A1E63068E3B0A6 /* HumanoidMesh.swift */; };
 		AF88241A6D0A83F5D596B8CD /* HumanoidMotion.swift */ = {isa = PBXBuildFile; fileRef = A245AFED75292862FBE03B2A /* HumanoidMotion.swift */; };
@@ -43,6 +57,7 @@
 		18FB69DCEB5B7E2CB03BF98F /* BattleEffects.swift */ = {isa = PBXBuildFile; fileRef = D6D97B79E968FAB6D4FE8D2B /* BattleEffects.swift */; };
 		58E8688D14CCC443589BAE4C /* Geometry.swift */ = {isa = PBXBuildFile; fileRef = AAFEC6AB870138B3411A88CA /* Geometry.swift */; };
 		16A2FE791CFC00FB5B61B031 /* MatchCamera.swift */ = {isa = PBXBuildFile; fileRef = EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */; };
+		EEF4422F7B60B58D4E221768 /* UltraFrameBudget.swift */ = {isa = PBXBuildFile; fileRef = 495032593A9351F7AB24C3A3 /* UltraFrameBudget.swift */; };
 		391AFCB01019B8ECA31F0D37 /* CharacterPreview.swift */ = {isa = PBXBuildFile; fileRef = A7BC822C86374A68D615EA5E /* CharacterPreview.swift */; };
 		77A953E3CF23C1320A6EA508 /* MatchHUD.swift */ = {isa = PBXBuildFile; fileRef = 6E687056A68E0C6A3457D966 /* MatchHUD.swift */; };
 		5478CD9B5BC7B645090039AF /* Menu.swift */ = {isa = PBXBuildFile; fileRef = 65873B3D9BDD2C64C8EF9BAC /* Menu.swift */; };
@@ -61,17 +76,31 @@
 		8CAA6E010FEE63848707DD5F /* MatchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchStore.swift"; sourceTree = "<group>"; };
 		D7147BE858860C10E9456E0E /* SurvivalApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurvivalApp.swift"; sourceTree = "<group>"; };
 		07A47F282AAC1295DE15D770 /* MatchAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchAudio.swift"; sourceTree = "<group>"; };
+		442828BAB7A9987BB282BF90 /* ShotAcoustics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShotAcoustics.swift"; sourceTree = "<group>"; };
 		DF99718AE9F4A9F37777A942 /* damage.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "damage.wav"; sourceTree = "<group>"; };
 		6300445A9DFF283A45458CD8 /* grenade.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "grenade.wav"; sourceTree = "<group>"; };
+		17EC2D2512CA73413D6DD9EB /* impact.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "impact.wav"; sourceTree = "<group>"; };
 		9749F8AC67FFB3B985E15925 /* melee.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "melee.wav"; sourceTree = "<group>"; };
 		0572F709650C6AA913CDE99C /* nova.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "nova.wav"; sourceTree = "<group>"; };
 		6DFBF59C05D01D69D885DA07 /* pickup.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "pickup.wav"; sourceTree = "<group>"; };
 		A33A10AF6F4CBDB7EF832444 /* pistol.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "pistol.wav"; sourceTree = "<group>"; };
+		10951FC5A667584D186E0A60 /* pistol_alt.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "pistol_alt.wav"; sourceTree = "<group>"; };
+		888C290F601BED4A3DAFD3CA /* pistol_distant.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "pistol_distant.wav"; sourceTree = "<group>"; };
 		F5A464F6714A165524C8AC93 /* reload.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "reload.wav"; sourceTree = "<group>"; };
+		91E5ED6CEC5124AF0C329873 /* reload_pump.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "reload_pump.wav"; sourceTree = "<group>"; };
+		CF411FCA92525EE2326CA255 /* reload_sniper.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "reload_sniper.wav"; sourceTree = "<group>"; };
 		7FC14470F9412C6E3579633E /* rifle.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "rifle.wav"; sourceTree = "<group>"; };
+		30E0F4A10C3EE6FF2B8717CB /* rifle_alt.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "rifle_alt.wav"; sourceTree = "<group>"; };
+		A58697E41C0F9F977CB966CF /* rifle_distant.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "rifle_distant.wav"; sourceTree = "<group>"; };
 		0BE6C850887B52933E078311 /* shotgun.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "shotgun.wav"; sourceTree = "<group>"; };
+		81D2E4C6ABAF20A5AF355738 /* shotgun_alt.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "shotgun_alt.wav"; sourceTree = "<group>"; };
+		6325CC6E2B33CF05A60B23AA /* shotgun_distant.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "shotgun_distant.wav"; sourceTree = "<group>"; };
 		99E00C68EF0315AA9806C9F3 /* smg.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "smg.wav"; sourceTree = "<group>"; };
+		673BADB25BCBA7C46A64442B /* smg_alt.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "smg_alt.wav"; sourceTree = "<group>"; };
+		295BC2FE7CB76D74F929AA5B /* smg_distant.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "smg_distant.wav"; sourceTree = "<group>"; };
 		2BD06D4DC8A1BF725DF31AA1 /* sniper.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "sniper.wav"; sourceTree = "<group>"; };
+		E98BC052E2BCD666BCBF4070 /* sniper_alt.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "sniper_alt.wav"; sourceTree = "<group>"; };
+		0E9E5F413844F36C5AA29363 /* sniper_distant.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "sniper_distant.wav"; sourceTree = "<group>"; };
 		B917EB9ED6AB2CEAAE244D84 /* CharacterModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharacterModel.swift"; sourceTree = "<group>"; };
 		2FDFA20C67A1E63068E3B0A6 /* HumanoidMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HumanoidMesh.swift"; sourceTree = "<group>"; };
 		A245AFED75292862FBE03B2A /* HumanoidMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HumanoidMotion.swift"; sourceTree = "<group>"; };
@@ -94,6 +123,7 @@
 		D6D97B79E968FAB6D4FE8D2B /* BattleEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BattleEffects.swift"; sourceTree = "<group>"; };
 		AAFEC6AB870138B3411A88CA /* Geometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geometry.swift"; sourceTree = "<group>"; };
 		EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchCamera.swift"; sourceTree = "<group>"; };
+		495032593A9351F7AB24C3A3 /* UltraFrameBudget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UltraFrameBudget.swift"; sourceTree = "<group>"; };
 		A7BC822C86374A68D615EA5E /* CharacterPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharacterPreview.swift"; sourceTree = "<group>"; };
 		6E687056A68E0C6A3457D966 /* MatchHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchHUD.swift"; sourceTree = "<group>"; };
 		65873B3D9BDD2C64C8EF9BAC /* Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Menu.swift"; sourceTree = "<group>"; };
@@ -125,18 +155,32 @@
 		51C24C5DB57499971BC36D2C /* Sounds */ = {isa = PBXGroup; name = Sounds; path = Sounds; sourceTree = "<group>"; children = (
 				DF99718AE9F4A9F37777A942 /* damage.wav */,
 				6300445A9DFF283A45458CD8 /* grenade.wav */,
+				17EC2D2512CA73413D6DD9EB /* impact.wav */,
 				9749F8AC67FFB3B985E15925 /* melee.wav */,
 				0572F709650C6AA913CDE99C /* nova.wav */,
 				6DFBF59C05D01D69D885DA07 /* pickup.wav */,
 				A33A10AF6F4CBDB7EF832444 /* pistol.wav */,
+				10951FC5A667584D186E0A60 /* pistol_alt.wav */,
+				888C290F601BED4A3DAFD3CA /* pistol_distant.wav */,
 				F5A464F6714A165524C8AC93 /* reload.wav */,
+				91E5ED6CEC5124AF0C329873 /* reload_pump.wav */,
+				CF411FCA92525EE2326CA255 /* reload_sniper.wav */,
 				7FC14470F9412C6E3579633E /* rifle.wav */,
+				30E0F4A10C3EE6FF2B8717CB /* rifle_alt.wav */,
+				A58697E41C0F9F977CB966CF /* rifle_distant.wav */,
 				0BE6C850887B52933E078311 /* shotgun.wav */,
+				81D2E4C6ABAF20A5AF355738 /* shotgun_alt.wav */,
+				6325CC6E2B33CF05A60B23AA /* shotgun_distant.wav */,
 				99E00C68EF0315AA9806C9F3 /* smg.wav */,
+				673BADB25BCBA7C46A64442B /* smg_alt.wav */,
+				295BC2FE7CB76D74F929AA5B /* smg_distant.wav */,
 				2BD06D4DC8A1BF725DF31AA1 /* sniper.wav */,
+				E98BC052E2BCD666BCBF4070 /* sniper_alt.wav */,
+				0E9E5F413844F36C5AA29363 /* sniper_distant.wav */,
 			); };
 		B004BFC2FCDED9668B2721B3 /* Audio */ = {isa = PBXGroup; path = "Audio"; sourceTree = "<group>"; children = (
 				07A47F282AAC1295DE15D770 /* MatchAudio.swift */,
+				442828BAB7A9987BB282BF90 /* ShotAcoustics.swift */,
 				51C24C5DB57499971BC36D2C /* Sounds */,
 			); };
 		47EF037298F661E6B97BFFB5 /* Models */ = {isa = PBXGroup; name = Models; path = Models; sourceTree = "<group>"; children = (
@@ -171,6 +215,7 @@
 				D6D97B79E968FAB6D4FE8D2B /* BattleEffects.swift */,
 				AAFEC6AB870138B3411A88CA /* Geometry.swift */,
 				EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */,
+				495032593A9351F7AB24C3A3 /* UltraFrameBudget.swift */,
 			); };
 		C0E2252AFA1180F1B1FAB825 /* UI */ = {isa = PBXGroup; path = "UI"; sourceTree = "<group>"; children = (
 				A7BC822C86374A68D615EA5E /* CharacterPreview.swift */,
@@ -226,15 +271,28 @@
 		87DF60DE337FB58864343E39 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 				14DBD85524FC00C165F230F6 /* damage.wav */,
 				D0C0DC7CFC9470AD130A92CD /* grenade.wav */,
+				57F92FE7BBC30B5F98D0F1A0 /* impact.wav */,
 				EBB9E98136FA3B753057E4E9 /* melee.wav */,
 				92CA0027CBB6BE6D0E297683 /* nova.wav */,
 				EC31E4FED4E9E6EE1D3A38FD /* pickup.wav */,
 				0E0E72646E7CF8B0B693420B /* pistol.wav */,
+				1CA00544572E1A4FD4FF8E49 /* pistol_alt.wav */,
+				6A3BEAD665B4D6AFD91A3610 /* pistol_distant.wav */,
 				63B6BE56A7D2B56485C24A3B /* reload.wav */,
+				84EDB19E98C9B84B7717E2C6 /* reload_pump.wav */,
+				7011B5E2A9B5260360C79ECE /* reload_sniper.wav */,
 				C9BFDA11EEE32FE9D815C9C1 /* rifle.wav */,
+				AF3950865BF1E5C748CA385E /* rifle_alt.wav */,
+				0F8225D5CD35A28CCDB2A06B /* rifle_distant.wav */,
 				4F9CA44689EF8598BDEE8B55 /* shotgun.wav */,
+				40A151269B438FAC5A0E71CD /* shotgun_alt.wav */,
+				AE6453824E21198DA892F5FE /* shotgun_distant.wav */,
 				5FFBC7AA22DF71C0281A2B32 /* smg.wav */,
+				C483B15DF9880C908358571F /* smg_alt.wav */,
+				9FADEDDDE098B0FDCA980415 /* smg_distant.wav */,
 				8A6BF45CABA7F131E6A9DB05 /* sniper.wav */,
+				44FD391EA4686359028D1BD2 /* sniper_alt.wav */,
+				3097A2696F0BC4375A2512E2 /* sniper_distant.wav */,
 				D382DF0FD426840AC25B5590 /* Atlas-distant.vipmesh */,
 				6256DF994702B72AFA244F3F /* Atlas.vipmesh */,
 				2F45E278CBC9CF11E358E7BF /* Ember-distant.vipmesh */,
@@ -253,6 +311,7 @@
 				187D49B4DEFEF291BCCF3DD4 /* MatchStore.swift */,
 				BC0987D46077C5B0C3F08F8D /* SurvivalApp.swift */,
 				43DA8760D58CA548239E2086 /* MatchAudio.swift */,
+				7F9B76E3D4DDF82FA27C3342 /* ShotAcoustics.swift */,
 				8F1AEB372867509D20A4A6B7 /* CharacterModel.swift */,
 				56D4DFB368916628A1888088 /* HumanoidMesh.swift */,
 				AF88241A6D0A83F5D596B8CD /* HumanoidMotion.swift */,
@@ -268,6 +327,7 @@
 				18FB69DCEB5B7E2CB03BF98F /* BattleEffects.swift */,
 				58E8688D14CCC443589BAE4C /* Geometry.swift */,
 				16A2FE791CFC00FB5B61B031 /* MatchCamera.swift */,
+				EEF4422F7B60B58D4E221768 /* UltraFrameBudget.swift */,
 				391AFCB01019B8ECA31F0D37 /* CharacterPreview.swift */,
 				77A953E3CF23C1320A6EA508 /* MatchHUD.swift */,
 				5478CD9B5BC7B645090039AF /* Menu.swift */,
@@ -307,11 +367,11 @@
 		7082CC0B6FC1282FCEABD07A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SurvivalBattleRoyale/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.survivalarena.battleroyalevip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -320,11 +380,11 @@
 		639A7CA24D39909E713B47F7 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SurvivalBattleRoyale/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.survivalarena.battleroyalevip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

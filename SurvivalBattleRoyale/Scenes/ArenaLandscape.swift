@@ -4,10 +4,12 @@ import UIKit
 final class ArenaLandscape {
     private let foliage: [(center: Point, node: SCNNode)]
     private var lastFocus: Point?
+    private let sun: SCNLight
+    private var ultraShadows: Bool?
 
     init(arena: Arena, scene: SCNScene) {
         let frost = arena.id == .frost
-        Self.light(scene, frost: frost)
+        sun = Self.light(scene, frost: frost)
         let root = SCNNode()
         root.name = arena.id.rawValue
         scene.rootNode.addChildNode(root)
@@ -32,11 +34,21 @@ final class ArenaLandscape {
         lastFocus = position
         for tile in foliage {
             // Include the tile's half-diagonal so whole clumps leave the scene at distance.
-            tile.node.isHidden = magnitude(tile.center - position) > 62
+            tile.node.isHidden = magnitude(tile.center - position) > (ultraShadows == true ? 49 : 62)
         }
     }
 
-    private static func light(_ scene: SCNScene, frost: Bool) {
+    func useUltraShadowBudget(_ reduced: Bool?) {
+        guard ultraShadows != reduced else { return }
+        ultraShadows = reduced
+        let size: CGFloat = reduced == nil ? 1536 : 1024
+        sun.shadowMapSize = CGSize(width: size, height: size)
+        sun.shadowSampleCount = reduced == nil ? 4 : 2
+        sun.maximumShadowDistance = reduced == true ? 40 : 53
+        lastFocus = nil
+    }
+
+    private static func light(_ scene: SCNScene, frost: Bool) -> SCNLight {
         let skyPrefix = frost ? "FrostSky" : "BasinSky"
         let sky = (0..<6).compactMap { UIImage(named: skyPrefix + String($0)) }
         let horizon = UIColor(hex: frost ? 0xb5c8cb : 0xc9ad89)
@@ -73,6 +85,7 @@ final class ArenaLandscape {
         let fill = SCNNode()
         fill.light = fillLight
         scene.rootNode.addChildNode(fill)
+        return light
     }
 
     private static func material(_ surface: ArenaMaterial) -> SCNMaterial {
