@@ -6,6 +6,7 @@ struct SimulationSmoke {
         try movementLootAndResume()
         try combatAndZone()
         modes()
+        cameraAndLandscape()
         print("Simulation smoke tests passed.")
     }
 
@@ -95,6 +96,65 @@ struct SimulationSmoke {
         zone.state.actors[0].health = 0
         advance(zone, frames: 1)
         require(zone.state.outcome == .defeat, "A defeated Solo player did not receive a defeat result.")
+    }
+
+    static func cameraAndLandscape() {
+        for id in ArenaID.allCases {
+            let arena = Arena(id)
+            let terrain = ArenaArt(arena: arena)
+            let tiles = terrain.makeTiles()
+            let meshes = tiles.flatMap(\.meshes)
+            require(tiles.contains { $0.decoration }, "Vegetation tiles are missing for \(id).")
+            require(Set(meshes.map(\.material)).contains(.glass), "Building meshes are missing for \(id).")
+            require(meshes.count > 200 && meshes.allSatisfy { mesh in
+                !mesh.indices.isEmpty && mesh.indices.count.isMultiple(of: 3) &&
+                    mesh.indices.allSatisfy { Int($0) < mesh.vertices.count } &&
+                    mesh.vertices.allSatisfy { $0.position.y.isFinite }
+            }, "Invalid landscape buffers for \(id).")
+            require(meshes.reduce(0) { $0 + $1.indices.count / 3 } < 250_000, "Landscape triangle budget exceeded.")
+            for x in stride(from: -92, through: 92, by: 4) {
+                for z in stride(from: -92, through: 92, by: 4) {
+                    require(abs(terrain.height(at: Point(Float(x), Float(z)))) < 0.05,
+                            "The playable landscape must align with the existing collision plane.")
+                }
+            }
+
+            let house = arena.cover[0]
+            let wall = house.position.y - house.halfSize.y
+            let near = Point(house.position.x, wall - 0.48)
+            var player = Actor(id: 0, team: 0, outfit: .atlas, position: near, spawn: near)
+            var camera = MatchCamera()
+            let close = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
+                                      preferFirstPerson: false, delta: 0)
+            require(close.position.z < wall - 0.19 && close.hideFollowedBody, "TPS camera overlapped the wall.")
+            player.position.y = wall - 7
+            let released = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
+                                         preferFirstPerson: false, delta: 1.0 / 30)
+            require(released.position.z - player.position.y < 1.3, "The camera snapped outward after leaving cover.")
+            var open = released
+            for _ in 0..<30 {
+                open = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
+                                     preferFirstPerson: false, delta: 1.0 / 30)
+            }
+            require(open.position.z - player.position.y > 3.2, "TPS shoulder spacing did not recover.")
+
+            let fps = camera.update(arena: arena, subject: player, pitch: 0, aiming: true,
+                                    preferFirstPerson: true, delta: 0)
+            require(fps.firstPerson && fps.position == SIMD3(player.position.x, player.eye, player.position.y),
+                    "FPS camera left the simulation's eye position.")
+            require(fps.focus.x == fps.position.x && fps.focus.y == fps.position.y && fps.focus.z < fps.position.z,
+                    "FPS aim diverged from the simulation ray.")
+            player.yaw = .pi
+            let tps = camera.update(arena: arena, subject: player, pitch: 0, aiming: true,
+                                    preferFirstPerson: false, delta: 0)
+            require(abs(tps.focus.z - wall) < 0.01, "TPS crosshair did not converge on the nearby wall.")
+
+            player.parachute = true
+            player.altitude = 32
+            let canopy = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
+                                       preferFirstPerson: true, delta: 1.0 / 30)
+            require(!canopy.firstPerson && canopy.focus.y < player.eye, "Parachute camera did not look toward the ground.")
+        }
     }
 
     static func modes() {

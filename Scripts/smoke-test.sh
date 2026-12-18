@@ -6,6 +6,7 @@ work="$root/build/simulation"
 mkdir -p "$work"
 "${SWIFTC:-swiftc}" -swift-version 5 -O -module-cache-path "$work/module-cache" \
   "$source/Game/MatchTypes.swift" "$source/Game/Simulation.swift" "$source/Maps/Arena.swift" \
+  "$source/Maps/ArenaArt.swift" "$source/Scenes/MatchCamera.swift" \
   "$source/Weapons/Weapon.swift" "$source/AI/BotBrain.swift" "$root/Scripts/SimulationSmoke.swift" \
   -o "$work/smoke"
 "$work/smoke"

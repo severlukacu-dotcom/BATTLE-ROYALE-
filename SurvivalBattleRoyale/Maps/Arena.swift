@@ -13,9 +13,10 @@ struct Cover: Identifiable {
         abs(point.y - position.y) < halfSize.y + margin
     }
 
-    func intersection(start: SIMD3<Float>, direction: SIMD3<Float>, limit: Float) -> Float? {
-        let low = SIMD3(position.x - halfSize.x, Float(0), position.y - halfSize.y)
-        let high = SIMD3(position.x + halfSize.x, height, position.y + halfSize.y)
+    func intersection(start: SIMD3<Float>, direction: SIMD3<Float>, limit: Float, padding: Float = 0) -> Float? {
+        let margin = SIMD3<Float>(repeating: padding)
+        let low = SIMD3(position.x - halfSize.x, Float(0), position.y - halfSize.y) - margin
+        let high = SIMD3(position.x + halfSize.x, height, position.y + halfSize.y) + margin
         var near: Float = 0
         var far = limit
         for axis in 0..<3 {

@@ -34,9 +34,12 @@
 		F598487BC9132F8FCB0F6E4E /* MatchTypes.swift */ = {isa = PBXBuildFile; fileRef = 7F0EA8A3D7E974DBCAFBE43F /* MatchTypes.swift */; };
 		13AB8FA01C9A9992914BFA8B /* Simulation.swift */ = {isa = PBXBuildFile; fileRef = 5543D192B5194096DD8298D5 /* Simulation.swift */; };
 		79DA90BD824749CB65597D23 /* Arena.swift */ = {isa = PBXBuildFile; fileRef = 54735FFF624EF592E7D9A34C /* Arena.swift */; };
+		2F9E5002323C11CBEF544329 /* ArenaArt.swift */ = {isa = PBXBuildFile; fileRef = DC8002C76805977949B25562 /* ArenaArt.swift */; };
+		0B8363E73D0A9DCD55049C0F /* ArenaLandscape.swift */ = {isa = PBXBuildFile; fileRef = 1C6EC37A382F08EF3EBA638E /* ArenaLandscape.swift */; };
 		264FAC84AC92F03E9930E88B /* ArenaScene.swift */ = {isa = PBXBuildFile; fileRef = B898BA68763006B3F1F6D102 /* ArenaScene.swift */; };
 		72B0B73A4BD87CB524048FE7 /* ArenaView.swift */ = {isa = PBXBuildFile; fileRef = 3C7378D0BFC2D03BD54408E9 /* ArenaView.swift */; };
 		58E8688D14CCC443589BAE4C /* Geometry.swift */ = {isa = PBXBuildFile; fileRef = AAFEC6AB870138B3411A88CA /* Geometry.swift */; };
+		16A2FE791CFC00FB5B61B031 /* MatchCamera.swift */ = {isa = PBXBuildFile; fileRef = EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */; };
 		391AFCB01019B8ECA31F0D37 /* CharacterPreview.swift */ = {isa = PBXBuildFile; fileRef = A7BC822C86374A68D615EA5E /* CharacterPreview.swift */; };
 		77A953E3CF23C1320A6EA508 /* MatchHUD.swift */ = {isa = PBXBuildFile; fileRef = 6E687056A68E0C6A3457D966 /* MatchHUD.swift */; };
 		5478CD9B5BC7B645090039AF /* Menu.swift */ = {isa = PBXBuildFile; fileRef = 65873B3D9BDD2C64C8EF9BAC /* Menu.swift */; };
@@ -76,9 +79,12 @@
 		7F0EA8A3D7E974DBCAFBE43F /* MatchTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchTypes.swift"; sourceTree = "<group>"; };
 		5543D192B5194096DD8298D5 /* Simulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Simulation.swift"; sourceTree = "<group>"; };
 		54735FFF624EF592E7D9A34C /* Arena.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Arena.swift"; sourceTree = "<group>"; };
+		DC8002C76805977949B25562 /* ArenaArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ArenaArt.swift"; sourceTree = "<group>"; };
+		1C6EC37A382F08EF3EBA638E /* ArenaLandscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ArenaLandscape.swift"; sourceTree = "<group>"; };
 		B898BA68763006B3F1F6D102 /* ArenaScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ArenaScene.swift"; sourceTree = "<group>"; };
 		3C7378D0BFC2D03BD54408E9 /* ArenaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ArenaView.swift"; sourceTree = "<group>"; };
 		AAFEC6AB870138B3411A88CA /* Geometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Geometry.swift"; sourceTree = "<group>"; };
+		EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchCamera.swift"; sourceTree = "<group>"; };
 		A7BC822C86374A68D615EA5E /* CharacterPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CharacterPreview.swift"; sourceTree = "<group>"; };
 		6E687056A68E0C6A3457D966 /* MatchHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MatchHUD.swift"; sourceTree = "<group>"; };
 		65873B3D9BDD2C64C8EF9BAC /* Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Menu.swift"; sourceTree = "<group>"; };
@@ -142,11 +148,14 @@
 			); };
 		14083F849ACD58DE050D1616 /* Maps */ = {isa = PBXGroup; path = "Maps"; sourceTree = "<group>"; children = (
 				54735FFF624EF592E7D9A34C /* Arena.swift */,
+				DC8002C76805977949B25562 /* ArenaArt.swift */,
 			); };
 		8E163D73ABA4A444EBAEED31 /* Scenes */ = {isa = PBXGroup; path = "Scenes"; sourceTree = "<group>"; children = (
+				1C6EC37A382F08EF3EBA638E /* ArenaLandscape.swift */,
 				B898BA68763006B3F1F6D102 /* ArenaScene.swift */,
 				3C7378D0BFC2D03BD54408E9 /* ArenaView.swift */,
 				AAFEC6AB870138B3411A88CA /* Geometry.swift */,
+				EEB2D0CF6C60208B2DF384A5 /* MatchCamera.swift */,
 			); };
 		C0E2252AFA1180F1B1FAB825 /* UI */ = {isa = PBXGroup; path = "UI"; sourceTree = "<group>"; children = (
 				A7BC822C86374A68D615EA5E /* CharacterPreview.swift */,
@@ -232,9 +241,12 @@
 				F598487BC9132F8FCB0F6E4E /* MatchTypes.swift */,
 				13AB8FA01C9A9992914BFA8B /* Simulation.swift */,
 				79DA90BD824749CB65597D23 /* Arena.swift */,
+				2F9E5002323C11CBEF544329 /* ArenaArt.swift */,
+				0B8363E73D0A9DCD55049C0F /* ArenaLandscape.swift */,
 				264FAC84AC92F03E9930E88B /* ArenaScene.swift */,
 				72B0B73A4BD87CB524048FE7 /* ArenaView.swift */,
 				58E8688D14CCC443589BAE4C /* Geometry.swift */,
+				16A2FE791CFC00FB5B61B031 /* MatchCamera.swift */,
 				391AFCB01019B8ECA31F0D37 /* CharacterPreview.swift */,
 				77A953E3CF23C1320A6EA508 /* MatchHUD.swift */,
 				5478CD9B5BC7B645090039AF /* Menu.swift */,
@@ -271,11 +283,11 @@
 		7082CC0B6FC1282FCEABD07A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SurvivalBattleRoyale/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.survivalarena.battleroyalevip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -284,11 +296,11 @@
 		639A7CA24D39909E713B47F7 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SurvivalBattleRoyale/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.survivalarena.battleroyalevip;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

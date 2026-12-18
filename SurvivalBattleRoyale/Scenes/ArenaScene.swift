@@ -5,6 +5,8 @@ final class ArenaScene {
     let scene = SCNScene()
     let camera = SCNNode()
     private let arena: Arena
+    private let landscape: ArenaLandscape
+    private var cameraRig = MatchCamera()
     private let dynamics = SCNNode()
     private let ring = SCNNode()
     private let ringMarkers = SCNNode()
@@ -12,53 +14,21 @@ final class ArenaScene {
     private var drops: [Int: SCNNode] = [:]
     private var novas: [Int: SCNNode] = [:]
     private var effects: [SCNNode] = []
-    private var firstFrame = true
     private let viewModel = SCNNode()
     private var viewWeapon: Weapon?
     private var viewKick: Float = -10
 
     init(simulation: Simulation) {
         arena = simulation.arena
-        let frost = arena.id == .frost
-        scene.background.contents = UIColor(hex: frost ? 0x526e7a : 0x887b71)
-        scene.fogColor = UIColor(hex: frost ? 0x526e7a : 0x887b71)
-        scene.fogStartDistance = 55
-        scene.fogEndDistance = 157
-        scene.fogDensityExponent = 1.32
+        landscape = ArenaLandscape(arena: arena, scene: scene)
 
         let lens = SCNCamera()
-        lens.zNear = 0.075
+        lens.zNear = 0.065
         lens.zFar = 185
         lens.fieldOfView = 64
         camera.camera = lens
         camera.addChildNode(viewModel)
         scene.rootNode.addChildNode(camera)
-
-        let sunlight = SCNLight()
-        sunlight.type = .directional
-        sunlight.color = UIColor(hex: 0xffe0b4)
-        sunlight.intensity = 840
-        sunlight.castsShadow = true
-        sunlight.shadowSampleCount = 2
-        sunlight.shadowMapSize = CGSize(width: 1024, height: 1024)
-        sunlight.shadowRadius = 1.6
-        sunlight.shadowColor = UIColor(white: 0.10, alpha: 0.46)
-        sunlight.maximumShadowDistance = 44
-        let sun = SCNNode()
-        sun.light = sunlight
-        sun.eulerAngles = SCNVector3(-0.89, -0.64, 0)
-        scene.rootNode.addChildNode(sun)
-
-        let ambient = SCNLight()
-        ambient.type = .ambient
-        ambient.intensity = 430
-        ambient.color = UIColor(hex: 0xb4d0e1)
-        let fill = SCNNode()
-        fill.light = ambient
-        scene.rootNode.addChildNode(fill)
-
-        addTerrain(frost: frost)
-        addSites(frost: frost)
         scene.rootNode.addChildNode(dynamics)
         for actor in simulation.state.actors {
             let model = CharacterModel(outfit: actor.outfit, friendly: actor.team == 0)
@@ -79,10 +49,10 @@ final class ArenaScene {
             ringMarkers.addChildNode(marker)
         }
         dynamics.addChildNode(ringMarkers)
-        update(simulation.state, firstPerson: false, snap: true)
+        update(simulation.state, firstPerson: false, delta: 0)
     }
 
-    func render(_ state: MatchState, events: [GameEvent], firstPerson: Bool) {
+    func render(_ state: MatchState, events: [GameEvent], firstPerson: Bool, delta: Float) {
         for event in events {
             switch event {
             case let .shot(actor, weapon, from, to, hit):
@@ -111,18 +81,23 @@ final class ArenaScene {
                 break
             }
         }
-        update(state, firstPerson: firstPerson, snap: false)
+        update(state, firstPerson: firstPerson, delta: delta)
     }
 
-    private func update(_ state: MatchState, firstPerson: Bool, snap: Bool) {
+    private func update(_ state: MatchState, firstPerson: Bool, delta: Float) {
         let human = state.actors[0]
         let player = human.alive ? human : state.actors.first { $0.team == 0 && $0.alive } ?? human
+        let aiming = player.id == 0 && state.aiming
+        let pitch = player.id == 0 ? state.pitch : -0.07
+        let frame = cameraRig.update(arena: arena, subject: player, pitch: pitch, aiming: aiming,
+                                     preferFirstPerson: firstPerson && human.alive, delta: delta)
+        landscape.update(around: player.position)
         for actor in state.actors {
             let offset = actor.position - player.position
             let altitude = actor.altitude - player.altitude
             let distance = sqrt(offset.x * offset.x + offset.y * offset.y + altitude * altitude)
             actors[actor.id].render(actor, time: state.elapsed, pitch: actor.id == 0 ? state.pitch : 0,
-                                    hideBody: actor.id == 0 && firstPerson && !actor.parachute, distance: distance)
+                                    hideBody: actor.id == player.id && frame.hideFollowedBody, distance: distance)
         }
         let activeDrops = Set(state.drops.map(\.id))
         for id in Array(drops.keys) where !activeDrops.contains(id) {
@@ -164,34 +139,10 @@ final class ArenaScene {
             }
         }
 
-        let pitch = player.id == 0 ? state.pitch : -0.07
-        let forward = facing(player.yaw)
-        let right = Point(-forward.y, forward.x)
-        let aim = SIMD3(forward.x * cos(pitch), sin(pitch), forward.y * cos(pitch))
-        let eye = SIMD3(player.position.x, player.eye, player.position.y)
-        var position = eye
-        let inFirstPerson = firstPerson && human.alive && !player.parachute
-        if !inFirstPerson {
-            let distance: Float = player.parachute ? 7.0 : state.aiming ? 2.1 : 3.8
-            let width: Float = state.aiming ? 0.43 : 0.68
-            let lateral = -forward * distance + right * width
-            let backward = SIMD3(lateral.x, player.parachute ? 2.65 : 0.62, lateral.y)
-            let length = sqrt(backward.x * backward.x + backward.y * backward.y + backward.z * backward.z)
-            let clear = arena.obstruction(from: eye, direction: backward / length, limit: length)
-            position = eye + backward / length * max(0.15, clear - 0.14)
-        }
-        if snap || firstFrame || inFirstPerson {
-            camera.simdPosition = position
-        } else {
-            let movement = position - camera.simdPosition
-            camera.simdPosition += movement * 0.44
-        }
-        let focalPoint = eye + aim * (inFirstPerson ? 35 : 20)
-        camera.simdLook(at: focalPoint)
-        let fov: CGFloat = state.aiming ? (player.equipped == .sniper ? 31 : 46) : 64
-        if let lens = camera.camera { lens.fieldOfView += (fov - lens.fieldOfView) * 0.22 }
-        renderViewWeapon(player, time: state.elapsed, visible: inFirstPerson, aiming: state.aiming)
-        firstFrame = false
+        camera.simdPosition = frame.position
+        camera.simdLook(at: frame.focus)
+        camera.camera?.fieldOfView = CGFloat(frame.fieldOfView)
+        renderViewWeapon(player, time: state.elapsed, visible: frame.firstPerson, aiming: aiming)
     }
 
     private func renderViewWeapon(_ player: Actor, time: Float, visible: Bool, aiming: Bool) {
@@ -242,108 +193,5 @@ final class ArenaScene {
         beacon.castsShadow = false
         base.addChildNode(beacon)
         return base
-    }
-
-    private func addTerrain(frost: Bool) {
-        let ground = Geometry.box(190, 1, 190, UIColor(hex: frost ? 0x566d62 : 0x847361),
-                                  at: SCNVector3(0, -0.52, 0))
-        ground.castsShadow = false
-        scene.rootNode.addChildNode(ground)
-        let outer = Geometry.box(650, 1, 650, UIColor(hex: frost ? 0x314b5b : 0x6b5d57),
-                                 at: SCNVector3(0, -1.85, 0))
-        outer.castsShadow = false
-        scene.rootNode.addChildNode(outer)
-        let marks = SCNNode()
-        var random = MatchRandom(seed: frost ? 19 : 22)
-        for _ in 0..<115 {
-            let x = random.value(-90, 90)
-            let z = random.value(-90, 90)
-            let size = random.value(1, 6)
-            let colors: [UInt32] = frost ? [0x60776c, 0x4d675d, 0x627569] : [0x8d7866, 0x796a59, 0x897766]
-            let tint = UIColor(hex: colors[Int.random(in: 0..<colors.count, using: &random)])
-            let decal = Geometry.box(size, 0.015, size * 0.66, tint, at: SCNVector3(x, 0.005, z))
-            decal.eulerAngles.y = random.value(-.pi, .pi)
-            marks.addChildNode(decal)
-        }
-        let roads = UIColor(hex: frost ? 0x526263 : 0x716657)
-        marks.addChildNode(Geometry.box(7.0, 0.018, 175, roads, at: SCNVector3(1, 0.025, 0)))
-        marks.addChildNode(Geometry.box(171, 0.019, 5.5, roads, at: SCNVector3(0, 0.027, -13)))
-        for index in -13...13 {
-            let z = Float(index) * 6
-            marks.addChildNode(Geometry.box(0.10, 0.01, 1.9, UIColor(hex: 0x9a9b83), at: SCNVector3(1, 0.043, z)))
-        }
-        let terrain = marks.flattenedClone()
-        terrain.castsShadow = false
-        scene.rootNode.addChildNode(terrain)
-    }
-
-    private func addSites(frost: Bool) {
-        var chunks: [Int: SCNNode] = [:]
-        for feature in arena.cover {
-            let x = Int((feature.position.x + 96) / 24)
-            let z = Int((feature.position.y + 96) / 24)
-            let key = x * 16 + z
-            let chunk = chunks[key, default: SCNNode()]
-            chunks[key] = chunk
-            let node = coverNode(feature, frost: frost)
-            node.position = SCNVector3(feature.position.x, 0, feature.position.y)
-            chunk.addChildNode(node)
-        }
-        for chunk in chunks.values {
-            scene.rootNode.addChildNode(chunk.flattenedClone())
-        }
-    }
-
-    private func coverNode(_ feature: Cover, frost: Bool) -> SCNNode {
-        let root = SCNNode()
-        let w = feature.halfSize.x * 2
-        let h = feature.height
-        let d = feature.halfSize.y * 2
-        switch feature.style {
-        case .building:
-            let concrete = UIColor(hex: frost ? 0x687b79 : 0x988479)
-            root.addChildNode(Geometry.box(w, h, d, concrete, at: SCNVector3(0, h / 2, 0), bevel: 0.07))
-            root.addChildNode(Geometry.box(w + 0.27, 0.15, d + 0.26, Geometry.ink, at: SCNVector3(0, h, 0)))
-            for side: Float in [-1, 1] {
-                root.addChildNode(Geometry.box(w * 0.76, 0.11, 0.08, Geometry.brass, at: SCNVector3(0, 3.6, side * (d / 2 + 0.03))))
-                for pane in -1...1 {
-                    let x = Float(pane) * w * 0.24
-                    root.addChildNode(Geometry.box(0.9, 0.6, 0.09, Geometry.ink, at: SCNVector3(x, 2.56, side * (d / 2 + 0.06))))
-                    root.addChildNode(Geometry.box(0.76, 0.045, 0.10, Geometry.mint, at: SCNVector3(x, 2.36, side * (d / 2 + 0.07)), glow: true))
-                }
-            }
-        case .container:
-            let tint = UIColor(hex: frost ? 0x478086 : 0xa76847)
-            root.addChildNode(Geometry.box(w, h, d, tint, at: SCNVector3(0, h / 2, 0), bevel: 0.045))
-            for idx in -4...4 {
-                let x = Float(idx) * w * 0.095
-                for side: Float in [-1, 1] {
-                    root.addChildNode(Geometry.box(0.095, h * 0.84, 0.07, Geometry.steel,
-                                                   at: SCNVector3(x, h / 2, side * d / 2)))
-                }
-            }
-            root.addChildNode(Geometry.box(w + 0.06, 0.12, d + 0.07, Geometry.ink, at: SCNVector3(0, h - 0.08, 0)))
-        case .barrier:
-            root.addChildNode(Geometry.box(w, h, d, Geometry.steel, at: SCNVector3(0, h / 2, 0), bevel: 0.045))
-            root.addChildNode(Geometry.box(w * 0.8, 0.085, d + 0.025, Geometry.brass, at: SCNVector3(0, h - 0.18, 0)))
-        case .rock:
-            let rock = Geometry.sphere(1, UIColor(hex: frost ? 0x657471 : 0x947c6e))
-            rock.scale = SCNVector3(w * 0.62, h * 0.57, d * 0.64)
-            rock.position.y = h * 0.35
-            root.addChildNode(rock)
-        case .tree:
-            let trunk = Geometry.cylinder(0.28, h * 0.68, UIColor(hex: 0x454c45))
-            trunk.position.y = h * 0.34
-            root.addChildNode(trunk)
-            for tier in 0..<3 {
-                let step = Float(tier)
-                let geometry = SCNCone(topRadius: 0, bottomRadius: CGFloat(1.46 - step * 0.27), height: CGFloat(h * 0.53))
-                geometry.radialSegmentCount = 7
-                let crown = Geometry.paint(geometry, UIColor(hex: frost ? 0x315b54 : 0x696451))
-                crown.position.y = h * (0.42 + step * 0.16)
-                root.addChildNode(crown)
-            }
-        }
-        return root
     }
 }

@@ -59,7 +59,7 @@ final class MatchSession: ObservableObject {
 
     func toggleCamera() {
         firstPerson.toggle()
-        world.render(simulation.state, events: [], firstPerson: firstPerson)
+        world.render(simulation.state, events: [], firstPerson: firstPerson, delta: 0)
     }
 
     func pause() {
@@ -84,7 +84,8 @@ final class MatchSession: ObservableObject {
         guard !paused, !didFinish else { return }
         let previous = lastTick ?? timestamp
         lastTick = timestamp
-        accumulator += min(0.067, timestamp - previous)
+        let frameDelta = min(0.067, timestamp - previous)
+        accumulator += frameDelta
         let step = 1.0 / 30.0
         var input = controls
         input.fire = input.fire || queuedFire
@@ -99,7 +100,7 @@ final class MatchSession: ObservableObject {
         let events = simulation.events
         simulation.events.removeAll(keepingCapacity: true)
         let state = simulation.state
-        world.render(state, events: events, firstPerson: firstPerson)
+        world.render(state, events: events, firstPerson: firstPerson, delta: Float(frameDelta))
         audio.process(events, player: simulation.player, actors: state.actors, time: state.elapsed)
         if state.elapsed - lastReadout >= 0.09 { publish() }
 

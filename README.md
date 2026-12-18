@@ -23,6 +23,12 @@ Tại sảnh, chọn nhân vật Atlas, Ember hoặc Ion. Vuốt mô hình 3D tr
 
 Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, sniper, SMG, shotgun, pistol, Nova Orb và Arc Baton có thông số, mô hình, chuyển động và âm thanh riêng. Mặc định game chạy ở mục tiêu 30 FPS. Có thể chọn mục tiêu 60 FPS trong Cài đặt. Hiệu năng thực tế phụ thuộc thiết bị.
 
+## Đồ họa bản 1.2
+
+**Frostline** có bờ biển, đảo đá, rừng thông và các nhà trạm mái kim loại. **Glass Basin** có vách sa thạch, bụi cây vùng khô, đường sỏi và nhà kho tông nắng ấm. Cây cỏ nhỏ được chia theo ô để chỉ dựng ở gần người xem. Vật liệu, bầu trời và ánh sáng có bảng màu riêng theo từng bản đồ.
+
+Camera TPS tự thu lại gần vật cản và trở về khoảng cách vai khi đường nhìn thoáng. Tâm ngắm hội tụ theo bề mặt trên đường bắn, còn camera FPS lấy vị trí mắt từ mô phỏng. Camera nhảy dù nhìn thấp hơn để dễ chọn điểm đáp. Địa hình ngoài rìa, cây cỏ và chi tiết nhà cửa là lớp trình bày dùng cùng tọa độ gameplay và vùng va chạm của các bản trước.
+
 ## Đưa source lên GitHub
 
 1. Giải nén ZIP và mở thư mục **SurvivalBattleRoyale**, nơi chứa project Xcode, README và thư mục ẩn `.github`.
@@ -99,13 +105,13 @@ SurvivalBattleRoyale/
   Info.plist                        Cấu hình ứng dụng iPhone
   PrivacyInfo.xcprivacy             Khai báo UserDefaults cục bộ
 .github/workflows/build-ipa.yml      GitHub Actions
-Scripts/                            Kiểm thử và đóng gói
+Scripts/                            Kiểm thử, tạo tài nguyên và đóng gói
 ```
 
 Mở project Xcode và chạy shared scheme **SurvivalBattleRoyale** trên simulator iPhone bằng Xcode 16.4. Build unsigned cục bộ trên macOS bằng `bash Scripts/build-ipa.sh`. Chạy kiểm thử logic bằng `bash Scripts/smoke-test.sh` trên macOS hoặc Linux có Swift. Kiểm thử chạy mã mô phỏng của trò chơi và xác minh nhảy dù, di chuyển, nhặt đồ, bắn, nạp đạn, hồi phục, lưu và khôi phục, vòng bo, kết quả trận, hồi sinh và bot giao chiến. Trên iPhone nên kiểm tra thao tác đa điểm, hai hướng xoay ngang, pause/resume, âm thanh và 30/60 FPS.
 
-Bản 1.1 dùng mô hình người 3D có 17 khớp, trang phục nhiều lớp và hai mức chi tiết theo khoảng cách. SceneKit biến dạng lưới theo tư thế chạy, nhảy, nhảy dù, ngồi, nằm và hoạt ảnh cầm trang bị. Giữ `Simulation` làm nguồn dữ liệu gameplay khi thay đổi mô hình hoặc hoạt ảnh. Mã dựng lưới và ghi công MakeHuman nằm trong `Scripts/CharacterArt`. Nếu đổi định dạng save, thêm bước chuyển đổi dữ liệu từ phiên bản trước. Multiplayer, lobby qua mạng và đồng bộ tài khoản nằm ngoài bản offline này.
+Các nhân vật dùng mô hình người 3D có 17 khớp, trang phục nhiều lớp và hai mức chi tiết theo khoảng cách. SceneKit biến dạng lưới theo tư thế chạy, nhảy, nhảy dù, ngồi, nằm và hoạt ảnh cầm trang bị. Giữ `Simulation` làm nguồn dữ liệu gameplay khi thay đổi mô hình hoặc hoạt ảnh. Mã dựng lưới và ghi công MakeHuman nằm trong `Scripts/CharacterArt`. Nếu đổi định dạng save, thêm bước chuyển đổi dữ liệu từ phiên bản trước. Multiplayer, lobby qua mạng và đồng bộ tài khoản nằm ngoài bản offline này.
 
 ## Trạng thái xác minh của bản bàn giao
 
-Workflow GitHub Actions kiểm tra mô phỏng, build iOS và kiểm tra lưới nhân vật trong IPA. Kiểm tra thao tác cảm ứng, hoạt ảnh trong trận, hiệu năng và cài đặt bằng chứng chỉ thật trên iPhone vẫn cần thiết bị.
+Workflow GitHub Actions kiểm tra mô phỏng, build iOS và kiểm tra camera, lưới bản đồ và lưới nhân vật trước khi upload IPA. Kiểm tra thao tác cảm ứng, hoạt ảnh trong trận, hiệu năng và cài đặt bằng chứng chỉ thật trên iPhone vẫn cần thiết bị.
