@@ -15,7 +15,7 @@ final class WeaponModel {
 
     // Each instance animates its own nodes and shares immutable meshes and finishes.
     private static let library: [Weapon: SCNNode] = Dictionary(uniqueKeysWithValues: Weapon.allCases.map {
-        ($0, WeaponArt.build($0))
+        ($0, WeaponArt.compact(WeaponArt.build($0)))
     })
 
     init(_ weapon: Weapon, firstPerson: Bool = false) {
@@ -89,6 +89,25 @@ private enum WeaponArt {
     private static let recess = finish(0x0b1117, metallic: 0.12, roughness: 0.88)
     private static let glass = finish(0x365a65, metallic: 0.48, roughness: 0.22)
     private static let brass = finish(0xb69964, metallic: 0.66, roughness: 0.49)
+
+    static func compact(_ model: SCNNode) -> SCNNode {
+        let shell = SCNNode()
+        for node in model.childNodes where node.name == nil {
+            node.removeFromParentNode()
+            shell.addChildNode(node)
+        }
+        if !shell.childNodes.isEmpty { model.addChildNode(shell.flattenedClone()) }
+
+        // Merge each articulated part separately, keeping the points used by hands and effects.
+        for name in ["magazine", "action"] {
+            guard let child = model.childNode(withName: name, recursively: false),
+                  !child.childNodes.isEmpty else { continue }
+            let baked = child.flattenedClone()
+            baked.name = name
+            model.replaceChildNode(child, with: baked)
+        }
+        return model
+    }
 
     static func build(_ weapon: Weapon) -> SCNNode {
         let model = SCNNode()

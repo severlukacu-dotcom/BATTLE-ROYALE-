@@ -134,12 +134,14 @@ struct ArenaView: UIViewRepresentable {
     }
 }
 
-private final class UltraSurface {
+private final class UltraSurface: NSObject, MTKViewDelegate {
     let view: MTKView
     private let renderer: SCNRenderer
     private let queue: MTLCommandQueue
     private let inFlight = DispatchSemaphore(value: 1)
     private var renderFailed = false
+    private var frameTime: TimeInterval = 0
+    private var frameAccepted = false
 
     init?(device: MTLDevice, world: ArenaScene) {
         guard let queue = device.makeCommandQueue() else { return nil }
@@ -148,6 +150,8 @@ private final class UltraSurface {
         renderer.scene = world.scene
         renderer.pointOfView = world.camera
         view = MTKView(frame: .zero, device: device)
+        super.init()
+        view.delegate = self
         view.autoResizeDrawable = false
         view.isPaused = true
         view.enableSetNeedsDisplay = false
@@ -165,16 +169,30 @@ private final class UltraSurface {
         let size = CGSize(width: min(3840, (2160 * aspect).rounded()),
                           height: min(2160, (3840 / aspect).rounded()))
         if view.drawableSize != size { view.drawableSize = size }
+        frameTime = time
+        frameAccepted = false
+        view.draw()
+        return frameAccepted
+    }
 
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        // SceneKit receives the current drawable's aspect ratio with each pass.
+    }
+
+    func draw(in view: MTKView) {
         // Skip a frame if the GPU is still busy instead of blocking touch input.
-        guard inFlight.wait(timeout: .now()) == .success else { return true }
+        guard inFlight.wait(timeout: .now()) == .success else {
+            frameAccepted = true
+            return
+        }
         guard let buffer = queue.makeCommandBuffer(),
               let pass = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable else {
             inFlight.signal()
-            return false
+            return
         }
-        renderer.render(atTime: time, viewport: CGRect(origin: .zero, size: size),
+        let size = CGSize(width: CGFloat(drawable.texture.width), height: CGFloat(drawable.texture.height))
+        renderer.render(atTime: frameTime, viewport: CGRect(origin: .zero, size: size),
                         commandBuffer: buffer, passDescriptor: pass)
         buffer.present(drawable)
         let semaphore = inFlight
@@ -185,6 +203,6 @@ private final class UltraSurface {
             }
         }
         buffer.commit()
-        return true
+        frameAccepted = true
     }
 }
