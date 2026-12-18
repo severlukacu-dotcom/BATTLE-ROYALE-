@@ -101,8 +101,8 @@ final class ArenaScene {
                         emit(impact, lifetime: 0.14)
                     }
                 }
-            case let .reload(actor, _):
-                actors[actor].animateReload(at: state.elapsed)
+            case .reload:
+                break
             case let .explosion(position):
                 let flash = Geometry.sphere(0.72, Geometry.brass, glow: true)
                 flash.position = SCNVector3(position.x, 0.65, position.y)
@@ -115,9 +115,14 @@ final class ArenaScene {
     }
 
     private func update(_ state: MatchState, firstPerson: Bool, snap: Bool) {
+        let human = state.actors[0]
+        let player = human.alive ? human : state.actors.first { $0.team == 0 && $0.alive } ?? human
         for actor in state.actors {
+            let offset = actor.position - player.position
+            let altitude = actor.altitude - player.altitude
+            let distance = sqrt(offset.x * offset.x + offset.y * offset.y + altitude * altitude)
             actors[actor.id].render(actor, time: state.elapsed, pitch: actor.id == 0 ? state.pitch : 0,
-                                    hideBody: actor.id == 0 && firstPerson && !actor.parachute)
+                                    hideBody: actor.id == 0 && firstPerson && !actor.parachute, distance: distance)
         }
         let activeDrops = Set(state.drops.map(\.id))
         for id in Array(drops.keys) where !activeDrops.contains(id) {
@@ -159,8 +164,6 @@ final class ArenaScene {
             }
         }
 
-        let human = state.actors[0]
-        let player = human.alive ? human : state.actors.first { $0.team == 0 && $0.alive } ?? human
         let pitch = player.id == 0 ? state.pitch : -0.07
         let forward = facing(player.yaw)
         let right = Point(-forward.y, forward.x)

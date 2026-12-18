@@ -45,6 +45,7 @@ test -f "$plist"
 test -f "$bundle/Assets.car"
 test -f "$bundle/PrivacyInfo.xcprivacy"
 test -f "$bundle/rifle.wav"
+python3 "$root/Scripts/CharacterArt/check_models.py" "$bundle"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundlePackageType' "$plist")" = APPL
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")" = iPhoneOS
 test "$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist")" = 15.0

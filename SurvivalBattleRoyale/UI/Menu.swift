@@ -104,14 +104,20 @@ struct GameRoot: View {
                     if store.saved == nil { beginMatch() } else { confirmNewMatch = true }
                 })
             case .character:
-                ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(Outfit.allCases) { outfit in
-                            ChoiceRow(title: outfit.rawValue, detail: outfit.detail, icon: "person.crop.circle",
-                                      selected: store.config.outfit == outfit) { store.config.outfit = outfit }
+                HStack(alignment: .top, spacing: 14) {
+                    CharacterPreview(outfit: store.config.outfit)
+                        .frame(maxWidth: 410, maxHeight: .infinity)
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            ForEach(Outfit.allCases) { outfit in
+                                ChoiceRow(title: outfit.rawValue, detail: outfit.detail, icon: "person.crop.circle",
+                                          selected: store.config.outfit == outfit) { store.config.outfit = outfit }
+                            }
                         }
-                    }.padding(.vertical, 14)
+                    }
+                    .frame(maxWidth: 370)
                 }
+                .padding(.vertical, 11)
             case .map:
                 ScrollView {
                     VStack(spacing: 8) {

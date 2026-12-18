@@ -1,6 +1,6 @@
 # SURVIVAL BATTLE ROYALE VIP
 
-Game sinh tồn 3D offline dành cho iPhone chạy iOS 15.0 trở lên. Dự án dùng SwiftUI cho menu và HUD, SceneKit cho cảnh 3D, AVFoundation cho âm thanh và mô phỏng Swift độc lập với bộ dựng hình. Nhân vật, bản đồ, nhận diện, âm thanh và key art được tạo cho dự án này.
+Game sinh tồn 3D offline dành cho iPhone chạy iOS 15.0 trở lên. Dự án dùng SwiftUI cho menu và HUD, SceneKit cho cảnh 3D, AVFoundation cho âm thanh và mô phỏng Swift độc lập với bộ dựng hình. Trang phục, bản đồ, nhận diện, âm thanh và key art được tạo cho dự án này. Khuôn mặt được tạo hình từ lưới MakeHuman phát hành theo CC0.
 
 ## Chơi
 
@@ -12,7 +12,7 @@ Game sinh tồn 3D offline dành cho iPhone chạy iOS 15.0 trở lên. Dự án
 | Team Deathmatch | 4 đấu 4, có hồi sinh. Trận kết thúc khi chạm 20 điểm hoặc hết 5 phút. |
 | Training Mode | Thử trang bị và kết thúc bài tập sau khi hạ 12 mục tiêu di động. |
 
-Tại sảnh, chọn nhân vật, bản đồ **Frostline** hoặc **Glass Basin**, và một trong ba cấp độ AI. Bot tìm trang bị, giao chiến với nhau, tìm vật cản khi yếu máu và chạy vào vòng bo. Vòng bo thu hẹp theo giai đoạn và gây sát thương ngoài vùng an toàn.
+Tại sảnh, chọn nhân vật Atlas, Ember hoặc Ion. Vuốt mô hình 3D trong màn chọn nhân vật để xem từ các góc khác nhau. Chọn bản đồ **Frostline** hoặc **Glass Basin**, và một trong ba cấp độ AI. Bot tìm trang bị, giao chiến với nhau, tìm vật cản khi yếu máu và chạy vào vòng bo. Vòng bo thu hẹp theo giai đoạn và gây sát thương ngoài vùng an toàn.
 
 - Dùng joystick trái để di chuyển. Vuốt sân trống để xoay camera. Có thể di chuyển, xoay và bắn cùng lúc bằng nhiều ngón.
 - Bấm nút nhảy khi đang treo dù để lao xuống nhanh. Sau khi đáp, nút này dùng để nhảy. Nút tư thế cho phép ngồi, nằm hoặc trở lại tư thế đứng.
@@ -104,8 +104,8 @@ Scripts/                            Kiểm thử và đóng gói
 
 Mở project Xcode và chạy shared scheme **SurvivalBattleRoyale** trên simulator iPhone bằng Xcode 16.4. Build unsigned cục bộ trên macOS bằng `bash Scripts/build-ipa.sh`. Chạy kiểm thử logic bằng `bash Scripts/smoke-test.sh` trên macOS hoặc Linux có Swift. Kiểm thử chạy mã mô phỏng của trò chơi và xác minh nhảy dù, di chuyển, nhặt đồ, bắn, nạp đạn, hồi phục, lưu và khôi phục, vòng bo, kết quả trận, hồi sinh và bot giao chiến. Trên iPhone nên kiểm tra thao tác đa điểm, hai hướng xoay ngang, pause/resume, âm thanh và 30/60 FPS.
 
-Bản hiện tại dùng hình học thủ tục cho bản đồ và nhân vật. Khi nâng cấp mô hình, vật liệu, hoạt ảnh và âm thanh, giữ `Simulation` làm nguồn dữ liệu gameplay và chạy kiểm thử cho các chế độ hiện có. Nếu đổi định dạng save, thêm bước chuyển đổi dữ liệu từ phiên bản trước. Multiplayer, lobby qua mạng và đồng bộ tài khoản nằm ngoài bản offline này.
+Bản 1.1 dùng mô hình người 3D có 17 khớp, trang phục nhiều lớp và hai mức chi tiết theo khoảng cách. SceneKit biến dạng lưới theo tư thế chạy, nhảy, nhảy dù, ngồi, nằm và hoạt ảnh cầm trang bị. Giữ `Simulation` làm nguồn dữ liệu gameplay khi thay đổi mô hình hoặc hoạt ảnh. Mã dựng lưới và ghi công MakeHuman nằm trong `Scripts/CharacterArt`. Nếu đổi định dạng save, thêm bước chuyển đổi dữ liệu từ phiên bản trước. Multiplayer, lobby qua mạng và đồng bộ tài khoản nằm ngoài bản offline này.
 
 ## Trạng thái xác minh của bản bàn giao
 
-Lõi mô phỏng đã được biên dịch và kiểm thử bằng Swift trên Linux. Môi trường này không có Xcode và iPhone. Biên dịch iOS, ký bằng chứng chỉ thật, giao diện và hiệu năng trên thiết bị cần được xác minh bằng macOS runner và iPhone.
+Workflow GitHub Actions kiểm tra mô phỏng, build iOS và kiểm tra lưới nhân vật trong IPA. Kiểm tra thao tác cảm ứng, hoạt ảnh trong trận, hiệu năng và cài đặt bằng chứng chỉ thật trên iPhone vẫn cần thiết bị.

@@ -1,0 +1,7 @@
+# Character assets
+
+The native app uses the checked-in `*.vipmesh` files. No model download or developer tool is required to build or play. To regenerate the character assets from this directory, run `python3 build_models.py`. Run `python3 check_models.py ../../SurvivalBattleRoyale/Characters/Models` to validate them.
+
+The generator authors the outfit silhouettes, layered clothing, armor, packs, gloves, boots, hair, facial variations and rig. It exports one close and one distant mesh per outfit, in Y-up coordinates, facing −Z. The scalar stream is little-endian. The header holds a magic string and vertex, bone and material counts. Each vertex contains position, normal, linear RGBA, four bone weights, and four unsigned joint indices. Two indexed triangle lists follow. Rig joint order and parentage come from `HumanoidRig.json`. SceneKit uses the same rig for both levels of detail. Game collisions, hit detection and saves continue to use the match simulation.
+
+`FaceBase.obj` and `FaceDistant.obj` retain the head and neck from MakeHuman hm08. They were isolated and reduced for mobile rendering. The generator adjusts the proportions and surface colors separately for Atlas, Ember and Ion. The original MakeHuman mesh was released as CC0 1.0 Universal in 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. [Original mesh at the pinned revision](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) · [CC0 text](CC0-LICENSE.md)

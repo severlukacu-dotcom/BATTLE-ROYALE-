@@ -1,52 +1,37 @@
 import SceneKit
 import UIKit
+import simd
 
 final class CharacterModel {
     let root = SCNNode()
     private let suit = SCNNode()
-    private let torso = SCNNode()
-    private let arms = SCNNode()
-    private let leftLeg = SCNNode()
-    private let rightLeg = SCNNode()
+    private let gear = SCNNode()
     private let chute = SCNNode()
+    private let body: MountedHumanoid?
+    private var joints: [HumanoidJoint: SCNNode] { body?.joints ?? [:] }
     private var held = SCNNode()
     private var weapon: Weapon?
-    private var kick: Float = -10
-    private var reload: Float = 0
+    private var shotTime: Float = -10
     private var alternate = false
+    private var phase: Float = 0
+    private var lastTime: Float?
+    private var posture: Float = 0
 
     init(outfit: Outfit, friendly: Bool) {
-        let shell = UIColor(hex: outfit == .atlas ? 0x356368 : outfit == .ember ? 0x884c40 : 0x555973)
-        let trim = friendly ? Geometry.mint : Geometry.brass
-        let dark = Geometry.ink
         root.addChildNode(suit)
-        suit.addChildNode(torso)
-        torso.addChildNode(Geometry.box(0.61, 0.56, 0.37, shell, at: SCNVector3(0, 1.11, 0), bevel: 0.09))
-        torso.addChildNode(Geometry.box(0.5, 0.26, 0.15, dark, at: SCNVector3(0, 0.88, 0.05), bevel: 0.035))
-        let pack = Geometry.box(0.42, 0.43, 0.20, dark, at: SCNVector3(0, 1.13, 0.25), bevel: 0.05)
-        pack.addChildNode(Geometry.box(0.26, 0.040, 0.015, trim, at: SCNVector3(0, 0.04, 0.105), glow: true))
-        torso.addChildNode(pack)
-
-        let helmet = Geometry.box(0.42, 0.39, 0.42, dark, at: SCNVector3(0, 1.57, -0.01), bevel: 0.095)
-        helmet.addChildNode(Geometry.box(0.34, 0.075, 0.025, trim, at: SCNVector3(0, 0.01, -0.206), bevel: 0.01, glow: true))
-        torso.addChildNode(helmet)
-
-        let legs: [(SCNNode, Float)] = [(leftLeg, -1), (rightLeg, 1)]
-        for (node, side) in legs {
-            node.position = SCNVector3(side * 0.15, 0.83, 0)
-            node.addChildNode(Geometry.box(0.23, 0.61, 0.24, shell, at: SCNVector3(0, -0.32, 0), bevel: 0.045))
-            node.addChildNode(Geometry.box(0.255, 0.17, 0.33, dark, at: SCNVector3(0, -0.73, -0.045), bevel: 0.035))
-            suit.addChildNode(node)
+        body = HumanoidMesh.mount(outfit, on: suit)
+        let trim = friendly ? Geometry.mint : Geometry.brass
+        if let chest = joints[.chest] {
+            chest.addChildNode(gear)
+            gear.position = SCNVector3(-0.08, 0.077, 0)
+            chest.addChildNode(Geometry.box(0.055, 0.015, 0.008, trim,
+                                            at: SCNVector3(0, 0.064, 0.271), bevel: 0.003, glow: true))
+        } else {
+            suit.addChildNode(gear)
+            gear.position = SCNVector3(-0.08, 1.34, 0)
+            suit.addChildNode(Geometry.box(0.38, 1.48, 0.28, Geometry.steel,
+                                          at: SCNVector3(0, 0.84, 0), bevel: 0.12))
         }
-
-        arms.position = SCNVector3(0, 1.26, 0)
-        for side: Float in [-1, 1] {
-            let fore = Geometry.box(0.20, 0.22, 0.56, shell, at: SCNVector3(side * 0.34, -0.12, -0.18), bevel: 0.045)
-            fore.eulerAngles.y = side * 0.23
-            arms.addChildNode(fore)
-            arms.addChildNode(Geometry.box(0.145, 0.05, 0.14, trim, at: SCNVector3(side * 0.35, 0.005, -0.03), glow: true))
-        }
-        torso.addChildNode(arms)
 
         let canopyColor = friendly ? UIColor(hex: 0x347f81) : UIColor(hex: 0xb56747)
         for index in -3...3 {
@@ -66,41 +51,125 @@ final class CharacterModel {
     }
 
     func animateShot(at time: Float) {
-        if time - kick > 0.04 { alternate.toggle() }
-        kick = time
+        if time - shotTime > 0.04 { alternate.toggle() }
+        shotTime = time
     }
 
-    func animateReload(at time: Float) { reload = time }
-
-    func render(_ actor: Actor, time: Float, pitch: Float, hideBody: Bool) {
+    func render(_ actor: Actor, time: Float, pitch: Float, hideBody: Bool, distance: Float) {
         root.isHidden = !actor.alive
-        suit.isHidden = hideBody
+        guard actor.alive else { return }
         root.position = SCNVector3(actor.position.x, actor.altitude, actor.position.y)
         root.eulerAngles.y = -actor.yaw
         chute.isHidden = !actor.parachute
-        if actor.equipped != weapon { setWeapon(actor.equipped) }
+        suit.isHidden = hideBody
+        let delta = min(0.05, max(0, time - (lastTime ?? time)))
+        lastTime = time
+        guard !hideBody else { return }
+        body?.updateDetail(distance: distance)
 
-        let stride = actor.moving && !actor.parachute ? sin(time * (actor.stance == .prone ? 6 : 12) + Float(actor.id)) : 0
-        let recoil = max(0, 1 - (time - kick) * 9)
-        let reloading = actor.reload > 0 ? sin(min(1, max(0, (time - reload) / actor.equipped.stats.reload)) * .pi) : 0
-        suit.eulerAngles.x = actor.stance == .prone ? -.pi / 2.15 : actor.parachute ? 0.15 : 0
-        suit.position.y = actor.stance == .prone ? 0.34 : actor.stance == .crouching ? -0.39 : 0
-        torso.position.y = abs(stride) * 0.045
-        leftLeg.eulerAngles.x = actor.altitude > 0 ? 0.42 : stride * 0.67 + (actor.stance == .crouching ? 0.46 : 0)
-        rightLeg.eulerAngles.x = actor.altitude > 0 ? -0.34 : -stride * 0.67 - (actor.stance == .crouching ? 0.25 : 0)
-        let strike = actor.equipped == .melee || actor.equipped == .grenade
-        arms.eulerAngles.x = actor.parachute ? -1.1 :
-            pitch + reloading * 0.92 - recoil * (strike ? 1.25 : actor.equipped.stats.kick * 4.4)
-        arms.eulerAngles.z = reloading * 0.29 + (strike && alternate ? recoil * 0.3 : 0)
-        arms.position.z = recoil * (strike ? -0.15 : actor.equipped.stats.kick * 1.25)
-        held.isHidden = actor.parachute
+        if actor.equipped != weapon {
+            held.removeFromParentNode()
+            held = Self.weaponNode(actor.equipped)
+            gear.addChildNode(held)
+            weapon = actor.equipped
+        }
+        gear.isHidden = actor.parachute
+
+        let target: Float = actor.stance == .prone ? 2 : actor.stance == .crouching ? 1 : 0
+        posture += (target - posture) * min(1, 13 * delta)
+        let prone = max(0, posture - 1)
+        let crouch = min(posture, 1) * (1 - prone)
+        let moving = actor.moving && !actor.parachute
+        if moving {
+            phase = (phase + delta * (15 - 5 * crouch - 8 * prone)).truncatingRemainder(dividingBy: 2 * .pi)
+        }
+        let stride = moving ? sin(phase) : 0
+        let jump = actor.altitude > 0 && !actor.parachute
+        let breath = sin(time * 2.3 + Float(actor.id)) * 0.009
+        suit.eulerAngles.x = actor.parachute ? 0.08 : -prone * 1.52
+        suit.position.y = prone * 0.225
+        joints[.hips]?.position.y = 0.945 - crouch * 0.32 + (moving ? abs(stride) * 0.041 : breath)
+        joints[.hips]?.eulerAngles.y = -0.10 * stride
+        joints[.spine]?.eulerAngles.z = -0.035 * stride
+        joints[.chest]?.eulerAngles = SCNVector3(-0.11 * (moving ? 1 - prone : 0) - 0.15 * crouch, 0.14 * stride, 0.025 * stride)
+        joints[.neck]?.eulerAngles.x = prone * 0.57
+        joints[.head]?.eulerAngles.x = -0.12 * crouch + pitch * 0.48
+        poseLeg(.thighL, .kneeL, .ankleL, swing: stride, crouch: crouch, prone: prone, jump: jump, canopy: actor.parachute)
+        poseLeg(.thighR, .kneeR, .ankleR, swing: -stride, crouch: crouch, prone: prone, jump: jump, canopy: actor.parachute)
+
+        let recoil = max(0, 1 - (time - shotTime) * 8)
+        let stats = actor.equipped.stats
+        let reload = actor.reload > 0 ? sin(min(1, actor.reload / stats.reload) * .pi) : 0
+        let striking = actor.equipped == .melee || actor.equipped == .grenade
+        gear.eulerAngles = SCNVector3(pitch - reload * 0.52 + recoil * (striking ? 0.94 : stats.kick * 5.4),
+                                      striking && alternate ? -recoil * 0.31 : 0,
+                                      reload * 0.41 + stride * 0.035)
+        gear.position.z = breath + recoil * (striking ? -0.10 : stats.kick * 1.5)
+        let forward = gear.simdConvertVector(SIMD3<Float>(0, 0, -1), to: suit)
+        if actor.parachute {
+            poseArms(left: SIMD3(-0.32, 1.62, -0.13), right: SIMD3(0.32, 1.62, -0.13),
+                     grip: SIMD3(0, 1, -0.27))
+        } else {
+            let oneHanded = striking || actor.equipped == .pistol
+            let right = gear.simdConvertPosition(SIMD3(0.19, -0.17, oneHanded ? -0.29 : -0.18), to: suit)
+            var left = gear.simdConvertPosition(SIMD3(0.05, -0.18, oneHanded ? -0.23 : -0.39), to: suit)
+            if striking { left = SIMD3(-0.24, 1.09 - 0.26 * crouch, -0.16 + 0.08 * stride) }
+            left.y -= reload * 0.14
+            poseArms(left: left, right: right, grip: forward)
+        }
     }
 
-    private func setWeapon(_ newValue: Weapon) {
-        held.removeFromParentNode()
-        held = Self.weaponNode(newValue)
-        arms.addChildNode(held)
-        weapon = newValue
+    func display(_ angle: Float) {
+        root.eulerAngles.y = angle
+        chute.isHidden = true
+        gear.isHidden = true
+        joints[.head]?.eulerAngles.y = 0.10
+    }
+
+    private func poseLeg(_ hip: HumanoidJoint, _ knee: HumanoidJoint, _ foot: HumanoidJoint,
+                         swing: Float, crouch: Float, prone: Float, jump: Bool, canopy: Bool) {
+        let thigh = jump || canopy ? 0.55 + swing * 0.12 : swing * (0.60 - 0.32 * prone) + crouch * 0.96
+        let shin = jump || canopy ? -0.86 : -0.12 - max(0, -swing) * 0.73 - crouch * 1.58 - prone * 0.21
+        joints[hip]?.eulerAngles.x = thigh
+        joints[knee]?.eulerAngles.x = shin
+        joints[foot]?.eulerAngles.x = crouch * 0.68 - swing * 0.16 + prone * 0.34
+    }
+
+    private func poseArms(left: SIMD3<Float>, right: SIMD3<Float>, grip: SIMD3<Float>) {
+        solveArm(.shoulderL, .elbowL, .wristL, target: left, grip: grip, side: -1)
+        solveArm(.shoulderR, .elbowR, .wristR, target: right, grip: grip, side: 1)
+    }
+
+    private func solveArm(_ shoulderID: HumanoidJoint, _ elbowID: HumanoidJoint, _ handID: HumanoidJoint,
+                          target: SIMD3<Float>, grip: SIMD3<Float>, side: Float) {
+        guard let shoulder = joints[shoulderID], let elbow = joints[elbowID],
+              let hand = joints[handID], let parent = shoulder.parent else { return }
+        let start = shoulder.simdPosition
+        let destination = parent.simdConvertPosition(target, from: suit)
+        let upper = elbow.simdPosition
+        let lower = hand.simdPosition
+        let lengthA = simd_length(upper)
+        let lengthB = simd_length(lower)
+        let ray = destination - start
+        let rawDistance = max(0.001, simd_length(ray))
+        let direction = ray / rawDistance
+        let reach = min(lengthA + lengthB - 0.002, max(abs(lengthA - lengthB) + 0.005, rawDistance))
+        let pole = SIMD3<Float>(side * 0.83, -0.75, 0.28)
+        let perpendicular = pole - direction * simd_dot(pole, direction)
+        let bend = perpendicular / max(0.001, simd_length(perpendicular))
+        let along = (lengthA * lengthA - lengthB * lengthB + reach * reach) / (2 * reach)
+        let height = sqrt(max(0, lengthA * lengthA - along * along))
+        let first = direction * along + bend * height
+        let second = direction * reach - first
+
+        let upperRotation = simd_quatf(from: simd_normalize(upper), to: simd_normalize(first))
+        let lowerRotation = simd_quatf(from: simd_normalize(lower),
+                                       to: upperRotation.inverse.act(simd_normalize(second)))
+        shoulder.simdOrientation = upperRotation
+        elbow.simdOrientation = lowerRotation
+        let handDirection = parent.simdConvertVector(grip, from: suit)
+        hand.simdOrientation = simd_quatf(from: SIMD3(0, -1, 0),
+                                         to: (upperRotation * lowerRotation).inverse.act(simd_normalize(handDirection)))
     }
 
     static func weaponNode(_ newValue: Weapon) -> SCNNode {
