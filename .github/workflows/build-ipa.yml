@@ -43,9 +43,10 @@ jobs:
             if [[ -d /Applications/Xcode_16.4.app/Contents/Developer ]]; then
               sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
             fi
-            xcodebuild -version
-            version="$(xcodebuild -version | head -n 1 | cut -d ' ' -f 2)"
-            if [[ "${version%%.*}" -lt 16 ]]; then
+            xcode_info="$(xcodebuild -version)"
+            printf '%s\n' "$xcode_info"
+            read -r product version _ <<< "$xcode_info"
+            if [[ "$product" != Xcode || ! "${version%%.*}" =~ ^[0-9]+$ || "${version%%.*}" -lt 16 ]]; then
               echo "Xcode 16 or newer is required." >&2
               exit 1
             fi
