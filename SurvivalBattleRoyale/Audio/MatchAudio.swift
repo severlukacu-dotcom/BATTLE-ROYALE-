@@ -3,37 +3,69 @@ import UIKit
 import simd
 
 final class MatchAudio {
-    private var bank: [String: [AVAudioPlayer]] = [:]
-    private var lastPlay: [String: Float] = [:]
-    private var variation = MatchRandom(seed: 580343)
+    private let queue = DispatchQueue(label: "vip.match.audio", qos: .userInitiated)
+    private let mixer = MatchMixer()
     private let haptic = UIImpactFeedbackGenerator(style: .light)
     var enabled = true
     var haptics = true
 
     func warmUp() {
         guard enabled else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let firearmSounds = Weapon.allCases.filter(\.firearm).flatMap { weapon in
-                [weapon.rawValue, weapon.rawValue + "_alt", weapon.rawValue + "_distant"]
+        queue.async { [weak mixer] in mixer?.warmUp() }
+    }
+
+    func process(_ events: [GameEvent], player: Actor, arena: Arena, time: Float, busy: Bool) {
+        guard !events.isEmpty else { return }
+        if haptics {
+            for event in events {
+                switch event {
+                case let .shot(shot) where shot.actor == 0 && shot.weapon.stats.interval >= 0.27:
+                    haptic.impactOccurred(intensity: 0.48)
+                case .pickup:
+                    haptic.impactOccurred(intensity: 0.65)
+                default: break
+                }
             }
-            var preloaded: [String: [AVAudioPlayer]] = [:]
-            for cue in firearmSounds + ["reload", "reload_sniper", "reload_pump", "impact", "nova"] {
-                preloaded[cue] = Self.voices(for: cue)
-            }
-            let prepared = preloaded
-            DispatchQueue.main.async { [weak self] in
-                self?.bank.merge(prepared, uniquingKeysWith: { current, _ in current })
-            }
+        }
+        guard enabled else { return }
+        let deadline = DispatchTime.now() + .milliseconds(120)
+        queue.async { [weak mixer] in
+            guard DispatchTime.now() < deadline else { return }
+            mixer?.process(events, player: player, arena: arena, time: time, busy: busy)
         }
     }
 
-    func process(_ events: [GameEvent], player: Actor, arena: Arena, time: Float) {
+    func stop() {
+        queue.async { [mixer] in mixer.stop() }
+    }
+}
+
+// All players and their playback state are confined to the serial audio queue.
+private final class MatchMixer {
+    private var bank: [String: [AVAudioPlayer]] = [:]
+    private var lastPlay: [String: Float] = [:]
+    private var variation = MatchRandom(seed: 580343)
+    private var remote: [ShotVisual] = []
+
+    func warmUp() {
+        let shots = Weapon.allCases.filter(\.firearm).flatMap { weapon in
+            [weapon.rawValue, weapon.rawValue + "_alt", weapon.rawValue + "_distant"]
+        }
+        for cue in shots + ["reload", "reload_sniper", "reload_pump", "impact", "nova",
+                            "damage", "pickup", "grenade", "melee"] {
+            bank[cue] = Self.voices(for: cue)
+        }
+    }
+
+    func process(_ events: [GameEvent], player: Actor, arena: Arena, time: Float, busy: Bool) {
+        remote.removeAll(keepingCapacity: true)
         for event in events {
             switch event {
             case let .shot(shot):
-                playShot(shot, player: player, arena: arena, time: time)
-                if shot.actor == 0 && haptics && shot.weapon.stats.interval >= 0.27 {
-                    haptic.impactOccurred(intensity: 0.48)
+                if shot.actor == player.id {
+                    playShot(shot, player: player, arena: arena, time: time)
+                } else {
+                    remote.append(shot)
                 }
             case let .reload(actor, weapon):
                 if actor == 0 {
@@ -50,8 +82,15 @@ final class MatchAudio {
                 play("damage", time: time, volume: 0.38)
             case .pickup:
                 play("pickup", time: time, volume: 0.53)
-                if haptics { haptic.impactOccurred(intensity: 0.65) }
             }
+        }
+        let ear = SIMD3(player.position.x, player.eye, player.position.y)
+        let limit = busy ? 3 : 6
+        if remote.count > limit {
+            remote.sort { simd_distance_squared($0.origin, ear) < simd_distance_squared($1.origin, ear) }
+        }
+        for shot in remote.prefix(limit) {
+            playShot(shot, player: player, arena: arena, time: time)
         }
     }
 
@@ -62,7 +101,6 @@ final class MatchAudio {
     }
 
     private func playShot(_ shot: ShotVisual, player: Actor, arena: Arena, time: Float) {
-        guard enabled else { return }
         let local = shot.actor == player.id
         let covered = !local && coverBetween(shot.origin, listener: player, arena: arena)
         guard let mix = ShotAcoustics.mix(origin: shot.origin, listener: player, local: local, occluded: covered) else { return }
@@ -92,8 +130,7 @@ final class MatchAudio {
     }
 
     private func play(_ cue: String, time: Float, volume: Float, pan: Float = 0, fits duration: TimeInterval? = nil) {
-        guard enabled, volume > 0.015, time - (lastPlay[cue] ?? -10) >= 0.034 else { return }
-        if bank[cue] == nil { bank[cue] = Self.voices(for: cue) }
+        guard volume > 0.015, time - (lastPlay[cue] ?? -10) >= 0.034 else { return }
         guard let voice = bank[cue]?.first(where: { !$0.isPlaying }) else { return }
         lastPlay[cue] = time
         voice.currentTime = 0

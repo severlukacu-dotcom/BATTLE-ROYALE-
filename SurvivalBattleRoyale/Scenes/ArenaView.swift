@@ -101,6 +101,7 @@ struct ArenaView: UIViewRepresentable {
                 view.scene = session.world.scene
                 view.pointOfView = session.world.camera
                 view.antialiasingMode = .multisampling2X
+                session.world.prepareCombat(on: view)
                 view.isPlaying = !paused
                 view.rendersContinuously = false
                 install(view, in: host)
@@ -108,6 +109,12 @@ struct ArenaView: UIViewRepresentable {
             }
             if ultra == nil { session.world.useUltraShadowBudget(nil) }
             let fps = ultra == nil && session.preferences.highFrameRate && heavyRendering ? 60 : 30
+            session.world.targetFPS = fps
+            if let native {
+                let nativeScale = host.window?.screen.scale ?? UIScreen.main.scale
+                let scale = session.world.budget.slow ? nativeScale * 0.83 : nativeScale
+                if native.contentScaleFactor != scale { native.contentScaleFactor = scale }
+            }
             native?.preferredFramesPerSecond = fps
             link?.preferredFramesPerSecond = fps
         }
@@ -120,6 +127,9 @@ struct ArenaView: UIViewRepresentable {
         }
 
         @objc private func frame(_ link: CADisplayLink) {
+            if let bounds = host?.bounds, bounds.height > 0 {
+                session.world.aspect = Float(bounds.width / bounds.height)
+            }
             session.tick(link.timestamp)
             if link.timestamp - budgetCheck > 1 {
                 budgetCheck = link.timestamp
@@ -173,6 +183,7 @@ private final class UltraSurface: NSObject, MTKViewDelegate {
         view.colorPixelFormat = .bgra8Unorm_srgb
         view.depthStencilPixelFormat = .depth32Float
         view.clearColor = MTLClearColorMake(0.025, 0.035, 0.05, 1)
+        world.prepareCombat(on: renderer)
     }
 
     func interrupt() {
@@ -182,6 +193,7 @@ private final class UltraSurface: NSObject, MTKViewDelegate {
 
     func draw(at time: TimeInterval, displayedAt timestamp: TimeInterval) -> Bool {
         guard !isBroken, view.window != nil else { return false }
+        if world?.budget.busy == true { budget.prepareForCombat(at: timestamp) }
         if rendering {
             budget.missedFrame(at: timestamp)
             return true

@@ -6,6 +6,7 @@ final class ArenaLandscape {
     private var lastFocus: Point?
     private let sun: SCNLight
     private var ultraShadows: Bool?
+    private var inCombat = false
 
     init(arena: Arena, scene: SCNScene) {
         let frost = arena.id == .frost
@@ -29,12 +30,16 @@ final class ArenaLandscape {
         foliage = small
     }
 
-    func update(around position: Point) {
+    func update(around position: Point, busy: Bool) {
+        if busy != inCombat {
+            inCombat = busy
+            tuneShadows()
+        }
         if let lastFocus, magnitude(position - lastFocus) < 3.5 { return }
         lastFocus = position
         for tile in foliage {
             // Include the tile's half-diagonal so whole clumps leave the scene at distance.
-            tile.node.isHidden = magnitude(tile.center - position) > (ultraShadows == true ? 49 : 62)
+            tile.node.isHidden = magnitude(tile.center - position) > (inCombat ? 39 : ultraShadows == true ? 49 : 62)
         }
     }
 
@@ -43,8 +48,12 @@ final class ArenaLandscape {
         ultraShadows = reduced
         let size: CGFloat = reduced == nil ? 1536 : 1024
         sun.shadowMapSize = CGSize(width: size, height: size)
-        sun.shadowSampleCount = reduced == nil ? 4 : 2
-        sun.maximumShadowDistance = reduced == true ? 40 : 53
+        tuneShadows()
+    }
+
+    private func tuneShadows() {
+        sun.shadowSampleCount = inCombat ? 1 : ultraShadows == nil ? 4 : 2
+        sun.maximumShadowDistance = inCombat ? 30 : ultraShadows == true ? 40 : 53
         lastFocus = nil
     }
 

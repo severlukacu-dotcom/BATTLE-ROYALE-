@@ -23,6 +23,14 @@ Tại sảnh, chọn nhân vật Atlas, Ember hoặc Ion. Vuốt mô hình 3D tr
 
 Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, sniper, SMG, shotgun, pistol, Nova Orb và Arc Baton có thông số, mô hình, chuyển động và âm thanh riêng. Mặc định game chạy ở mục tiêu 30 FPS. Có thể chọn mục tiêu 60 FPS trong Cài đặt. Hiệu năng thực tế phụ thuộc thiết bị.
 
+## Giao tranh đông người ở bản 1.7
+
+Game chuẩn bị mô hình súng, hiệu ứng và âm thanh ngay khi bắt đầu trận. Khi nhiều nhân vật cùng tiếp đất gần bạn, khi có nhiều phát súng cùng lúc hoặc khi máy liên tục trễ khung hình, game ưu tiên nhân vật của bạn và mục tiêu trong tầm nhìn. Bot ở xa dùng mô hình súng đơn giản hơn, cập nhật hoạt ảnh theo lượt và lấy lại chi tiết khi được phóng đại trong kính. Game vẫn mô phỏng mọi bot, đường đạn và sát thương ở 30 bước mỗi giây.
+
+Trong giao tranh đông người, game giảm tầm bóng đổ, cỏ ở xa và hiệu ứng phụ. Âm thanh ưu tiên súng của bạn và các nguồn gần. Ultra tạm hạ xuống tối đa 3072 pixel ngang, có thể giảm thêm theo tải GPU rồi tăng dần khi ổn định. Ở chế độ thường, nếu máy liên tục trễ khung hình, riêng cảnh 3D có thể giảm còn 83% độ phân giải theo mỗi chiều. HUD và tâm ngắm giữ nguyên.
+
+Chạy `bash Scripts/smoke-test.sh` để thử tình huống 16 nhân vật cùng tiếp đất và giao tranh trong 300 bước. Bài thử tăng máu của nhân vật để duy trì tải, đồng thời so sánh 6.000 đường kiểm tra vật cản trên cả hai bản đồ với phép tính đầy đủ. Để đo FPS thực tế, cần chạy trên iPhone.
+
 ## Camera và kính ngắm bản 1.6
 
 Camera giữ đường chân trời ngang khi xoay nhiều vòng, kể cả lúc sát tường. Khi vuốt ngang trên nền trận đấu, game bỏ qua độ lệch dọc nhỏ của ngón tay. Vuốt chéo hoặc dọc để đổi độ cao hướng nhìn. Thao tác trên nút bắn vẫn nhận cả những chuyển động nhỏ để ghìm tâm.

@@ -14,6 +14,16 @@ struct UltraFrameBudget {
     var width: Int { Self.widths[level] }
     var reduced: Bool { level >= 2 }
 
+    mutating func prepareForCombat(at timestamp: TimeInterval) {
+        // Reduce fill cost as the fight starts, without waiting for five misses.
+        if level < 2 {
+            level = 2
+            lastChange = timestamp
+            interrupt()
+        }
+        cleanFrames = 0
+    }
+
     func drawable(for viewport: CGSize) -> CGSize {
         guard viewport.width > 0, viewport.height > 0 else { return .zero }
         let aspect = viewport.width / viewport.height

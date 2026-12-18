@@ -102,7 +102,15 @@ struct Arena {
         if direction.y < -0.0001 {
             distance = min(distance, max(0, -from.y / direction.y))
         }
+        // Reject cover outside the horizontal span of the segment before
+        // running the precise slab test. Include a margin for float rounding.
+        let endX = from.x + direction.x * distance
+        let endZ = from.z + direction.z * distance
+        let lowX = min(from.x, endX) - 0.001, highX = max(from.x, endX) + 0.001
+        let lowZ = min(from.z, endZ) - 0.001, highZ = max(from.z, endZ) + 0.001
         for feature in cover {
+            if feature.position.x + feature.halfSize.x < lowX || feature.position.x - feature.halfSize.x > highX ||
+                feature.position.y + feature.halfSize.y < lowZ || feature.position.y - feature.halfSize.y > highZ { continue }
             if let hit = feature.intersection(start: from, direction: direction, limit: distance) {
                 distance = hit
             }

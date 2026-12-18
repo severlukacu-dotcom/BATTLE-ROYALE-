@@ -21,6 +21,8 @@ struct SimulationSmoke {
         try centeredSightAndWeaponMotion()
         scopeAndAudio()
         adaptiveRendering()
+        crowdedLanding()
+        coverEquivalence()
         print("Simulation smoke tests passed.")
     }
 
@@ -505,6 +507,128 @@ struct SimulationSmoke {
         require(budget.width > reduced && budget.width <= 3840, "Ultra did not recover resolution after idle load.")
         budget.interrupt()
         require(budget.drawable(for: .zero) == .zero, "An empty drawable should not trigger a render.")
+    }
+
+    static func crowdedLanding() {
+        let game = Simulation(config: MatchConfig(difficulty: .veteran), seed: 478)
+        let weapons: [Weapon] = [.smg, .rifle, .shotgun, .pistol]
+        // Keep everyone fighting for the full stress test, even at close range.
+        for index in game.state.actors.indices {
+            let point = facing(Float(index) * .pi / 8) * 8
+            game.state.actors[index].position = point
+            game.state.actors[index].altitude = 1.5
+            game.state.actors[index].health = 5000
+            game.state.actors[index].slots.append(WeaponSlot(weapons[index % weapons.count]))
+            game.state.actors[index].selected = 1
+            game.state.actors[index].yaw = atan2(-point.x, point.y)
+        }
+        let step: Float = 1.0 / 30
+        var rig = MatchCamera()
+        var budget = CombatBudget()
+        var clocks = Array(repeating: PoseClock(), count: game.state.actors.count)
+        var shots = 0, samples = 0, playerFrames = 0, busyFrames = 0
+        var recent = Array(repeating: Float(-10), count: clocks.count)
+        for _ in 0..<300 {
+            game.update(step, controls: Controls(fire: true))
+            let time = game.state.elapsed
+            let viewer = game.player
+            budget.update(actors: game.state.actors, viewer: viewer, events: game.events,
+                          time: time, delta: step, targetFPS: 30)
+            if budget.busy { busyFrames += 1 }
+            let frame = rig.update(arena: game.arena, subject: viewer, pitch: game.state.pitch,
+                                   aiming: false, preferFirstPerson: false, delta: step)
+            let view = CombatView(frame: frame, aspect: 2.16, busy: budget.busy)
+            for event in game.events {
+                if case let .shot(shot) = event {
+                    shots += 1
+                    recent[shot.actor] = time
+                }
+            }
+            for actor in game.state.actors {
+                guard let distance = view.actorDistance(actor, viewer: viewer) else {
+                    clocks[actor.id] = PoseClock()
+                    continue
+                }
+                let sampled = clocks[actor.id].sample(at: time, rate: view.poseRate(distance: distance),
+                                                      id: actor.id, force: recent[actor.id] > time - 0.034)
+                if sampled != nil {
+                    samples += 1
+                    if actor.id == viewer.id { playerFrames += 1 }
+                }
+            }
+            game.events.removeAll(keepingCapacity: true)
+        }
+        let total = 300 * game.state.actors.count
+        print("Crowded landing: \(shots) shots, \(samples)/\(total) pose samples, \(playerFrames) local frames.")
+        require(shots > 200 && game.state.actors.count == 16 && game.state.actors.allSatisfy { !$0.parachute && $0.alive },
+                "Crowded landing did not sustain all 16 actors in combat.")
+        require(playerFrames == 300 && busyFrames > 200 && samples < total * 9 / 10 && !budget.slow,
+                "Crowded combat skipped the player, failed to shed distant work or misread normal frame intervals.")
+
+        let player = game.player
+        var one = [player]
+        for index in 0..<240 {
+            budget.update(actors: one, viewer: player, events: [], time: 11 + Float(index) * step, delta: step, targetFPS: 30)
+        }
+        require(!budget.busy, "Combat graphics never recovered after the crowd dispersed.")
+        for index in 0..<3 {
+            budget.update(actors: one, viewer: player, events: [], time: 20 + Float(index) * step, delta: step, targetFPS: 60)
+        }
+        require(budget.slow && budget.busy, "Repeated late frames at 60 FPS did not reduce graphics load.")
+        budget.update(actors: one, viewer: player, events: [], time: 26, delta: step / 2, targetFPS: 60)
+        require(!budget.slow && !budget.busy, "Steady delivery did not restore graphics quality.")
+
+        var viewer = player
+        viewer.position = .zero
+        viewer.yaw = 0
+        viewer.slots[viewer.selected] = WeaponSlot(.sniper)
+        let frame = rig.update(arena: game.arena, subject: viewer, pitch: 0, aiming: false,
+                               preferFirstPerson: false, delta: step)
+        let wide = CombatView(frame: frame, aspect: 2.16, busy: true)
+        let shot = ShotVisual(actor: 1, weapon: .rifle, origin: .zero, direction: SIMD3(0, 0, -1), traces: [])
+        one.append(game.state.actors[1])
+        budget.update(actors: one, viewer: player, events: Array(repeating: .shot(shot), count: 5),
+                      time: 27, delta: step, targetFPS: 30)
+        require(budget.busy, "A sudden burst did not activate the combat budget.")
+        var remote = game.state.actors[1]
+        remote.position = Point(0, 38)
+        require(wide.actorDistance(remote, viewer: viewer) == nil, "A distant actor behind the camera was animated.")
+        remote.position = Point(0, -38)
+        var scopeRig = MatchCamera()
+        let zoom = scopeRig.update(arena: game.arena, subject: viewer, pitch: 0, aiming: true,
+                                   preferFirstPerson: false, delta: step)
+        let scoped = CombatView(frame: zoom, aspect: 2.16, busy: true)
+        require(wide.actorDistance(remote, viewer: viewer)! > 32 && scoped.actorDistance(remote, viewer: viewer)! < 23,
+                "A visible sniper target did not regain detail.")
+        var ultra = UltraFrameBudget()
+        for tick in 0..<240 {
+            let now = Double(tick) / 30
+            ultra.prepareForCombat(at: now)
+            ultra.completed(cost: 0.012, at: now)
+        }
+        require(ultra.width == 3072, "Ultra kept resizing during a sustained fight.")
+        for tick in 240..<550 { ultra.completed(cost: 0.012, at: Double(tick) / 30) }
+        require(ultra.width == 3840, "Ultra did not restore full resolution after combat.")
+    }
+
+    static func coverEquivalence() {
+        var rng = MatchRandom(seed: 478)
+        for id in ArenaID.allCases {
+            let arena = Arena(id)
+            for i in 0..<3000 {
+                let from = SIMD3(rng.value(-90, 90), rng.value(0.2, 5), rng.value(-90, 90))
+                let yaw = i.isMultiple(of: 10) ? 0 : rng.value(-.pi, .pi)
+                let pitch = rng.value(-0.4, 0.4)
+                let dir = SIMD3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+                let limit = rng.value(0.1, 145)
+                var nearest = dir.y < -0.0001 ? min(limit, -from.y / dir.y) : limit
+                for cover in arena.cover {
+                    if let hit = cover.intersection(start: from, direction: dir, limit: nearest) { nearest = hit }
+                }
+                require(arena.obstruction(from: from, direction: dir, limit: limit) == nearest,
+                        "The fast cover rejection changed a shot or line of sight.")
+            }
+        }
     }
 
     static func modes() {

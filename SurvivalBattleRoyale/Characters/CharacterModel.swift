@@ -14,6 +14,8 @@ final class CharacterModel {
     private var shotTime: Float = -10
     private var alternate = false
     private var motion = HumanoidMotion()
+    private var poseClock = PoseClock()
+    private var distantWeapon = false
 
     init(outfit: Outfit, friendly: Bool) {
         root.addChildNode(suit)
@@ -53,27 +55,39 @@ final class CharacterModel {
         shotTime = time
     }
 
-    func render(_ actor: Actor, time: Float, delta: Float, interpolation: Float, pitch: Float, hideBody: Bool, distance: Float) {
-        root.isHidden = !actor.alive
-        if !actor.alive {
-            motion = HumanoidMotion()
+    func render(_ actor: Actor, time: Float, interpolation: Float, pitch: Float,
+                viewer: Actor, view: CombatView) {
+        guard actor.alive, let distance = view.actorDistance(actor, viewer: viewer) else {
+            if !root.isHidden {
+                root.isHidden = true
+                motion = HumanoidMotion()
+                poseClock = PoseClock()
+            }
             return
         }
+        let hideBody = actor.id == viewer.id && view.frame.hideFollowedBody
+        let force = root.isHidden || chute.isHidden == actor.parachute || weapon != actor.equipped ||
+            suit.isHidden != hideBody || shotTime > time - 0.034
+        if root.isHidden { root.isHidden = false }
         root.position = SCNVector3(actor.position.x, actor.altitude, actor.position.y)
         root.eulerAngles.y = -actor.yaw
-        chute.isHidden = !actor.parachute
-        suit.isHidden = hideBody
+        guard let delta = poseClock.sample(at: time, rate: view.poseRate(distance: distance),
+                                           id: actor.id, force: force) else { return }
+        if chute.isHidden == actor.parachute { chute.isHidden = !actor.parachute }
+        if suit.isHidden != hideBody { suit.isHidden = hideBody }
         let pose = motion.sample(actor, delta: delta)
         guard !hideBody else { return }
         body?.updateDetail(distance: distance)
 
-        if actor.equipped != weapon {
+        let simple = distance >= (distantWeapon ? 23 : 28) && actor.equipped.firearm
+        if actor.equipped != weapon || simple != distantWeapon {
             held?.root.removeFromParentNode()
-            let model = WeaponModel(actor.equipped)
+            let model = WeaponModel(actor.equipped, distant: simple)
             model.root.simdPosition = SIMD3(0.13, -0.027, -0.13)
             gear.addChildNode(model.root)
             held = model
             weapon = actor.equipped
+            distantWeapon = simple
         }
         gear.isHidden = actor.parachute
 
@@ -94,7 +108,7 @@ final class CharacterModel {
 
         let recoil = WeaponMotion.sample(actor.equipped, reload: max(0, actor.reload - interpolation),
                                          sinceShot: time - shotTime)
-        held?.pose(recoil)
+        if !distantWeapon { held?.pose(recoil) }
         let stats = actor.equipped.stats
         let striking = !actor.equipped.firearm
         gear.eulerAngles = SCNVector3(pitch - pose.bodyTilt - pose.chestTilt + recoil.tilt
@@ -112,9 +126,11 @@ final class CharacterModel {
             let right = held.grip(isSupport: false, motion: recoil, relativeTo: suit)
             var left = held.grip(isSupport: true, motion: recoil, relativeTo: suit)
             if striking { left = SIMD3(-0.24, 1.09 - 0.20 * pose.crouch, -0.16 + 0.08 * stride) }
-            let groundHand = suit.simdConvertPosition(SIMD3<Float>(-0.24, 0.145, -0.39 - 0.13 * stride), from: root)
             let support = max(prone * (striking ? 0.93 : 0.20), pose.bracing * 0.78)
-            left += (groundHand - left) * support
+            if support > 0 {
+                let groundHand = suit.simdConvertPosition(SIMD3<Float>(-0.24, 0.145, -0.39 - 0.13 * stride), from: root)
+                left += (groundHand - left) * support
+            }
             poseArms(left: left, right: right, grip: forward, ground: max(prone, pose.bracing))
         }
     }

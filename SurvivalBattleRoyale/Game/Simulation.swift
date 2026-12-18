@@ -98,9 +98,9 @@ final class Simulation {
     func closestDrop(to position: Point, within range: Float, filter: (Item) -> Bool = { _ in true }) -> Drop? {
         var best: Drop?
         var distance = range
-        for drop in state.drops where filter(drop.item) {
+        for drop in state.drops {
             let next = magnitude(drop.position - position)
-            if next < distance {
+            if next < distance && filter(drop.item) {
                 best = drop
                 distance = next
             }

@@ -119,7 +119,7 @@ final class MatchSession: ObservableObject {
         world.render(state, events: events, firstPerson: firstPerson, delta: Float(frameDelta),
                      interpolation: Float(accumulator))
         updateAimIndicator()
-        audio.process(events, player: simulation.player, arena: simulation.arena, time: state.elapsed)
+        audio.process(events, player: simulation.player, arena: simulation.arena, time: state.elapsed, busy: world.budget.busy)
         if state.elapsed - lastReadout >= 0.09 { publish() }
 
         if state.outcome != nil {

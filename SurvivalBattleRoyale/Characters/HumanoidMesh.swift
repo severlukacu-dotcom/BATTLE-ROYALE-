@@ -23,9 +23,9 @@ struct MountedHumanoid {
     func updateDetail(distance: Float) {
         guard let distant else { return }
         let highDetail = distance < (detailed.isHidden ? 27 : 32)
+        guard detailed.isHidden == highDetail else { return }
         detailed.isHidden = !highDetail
         distant.isHidden = highDetail
-        distant.castsShadow = false
     }
 }
 
@@ -132,6 +132,7 @@ final class HumanoidMesh {
         parent.addChildNode(detailed)
         if let distant {
             distant.isHidden = true
+            distant.castsShadow = false
             parent.addChildNode(distant)
         }
         return MountedHumanoid(joints: joints, detailed: detailed, distant: distant)

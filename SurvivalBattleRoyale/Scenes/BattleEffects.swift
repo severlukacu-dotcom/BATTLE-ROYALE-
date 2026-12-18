@@ -3,163 +3,211 @@ import UIKit
 import simd
 
 final class BattleEffects {
+    private enum Kind: CaseIterable {
+        case flash, smoke, dust, flare, casing, tracer, spark, ring, light
+
+        func prototype() -> SCNNode {
+            let node: SCNNode
+            switch self {
+            case .flash, .smoke, .dust, .flare:
+                let pane = SCNPlane(width: 1, height: 1)
+                let glow = self == .flash || self == .flare
+                let tint: UInt32 = glow ? (self == .flash ? 0xffcc82 : 0xffb872) : (self == .smoke ? 0xaab1b4 : 0xa08e75)
+                pane.firstMaterial = texture(glow ? "EffectFlash" : "EffectCloud", color: UIColor(hex: tint), additive: glow)
+                node = SCNNode(geometry: pane)
+                node.renderingOrder = 5
+            case .casing:
+                let cylinder = SCNCylinder(radius: 0.012, height: 0.044)
+                cylinder.radialSegmentCount = 8
+                node = Geometry.paint(cylinder, UIColor(hex: 0xa28758))
+            case .tracer, .spark:
+                node = Geometry.box(1, 1, 1, UIColor(hex: self == .tracer ? 0xffd490 : 0xffbd71), glow: true)
+            case .ring:
+                let ring = SCNTorus(ringRadius: 0.43, pipeRadius: 0.008)
+                ring.ringSegmentCount = 38
+                node = Geometry.paint(ring, UIColor(hex: 0xffd48a), glow: true)
+            case .light:
+                node = SCNNode()
+                let lamp = SCNLight()
+                lamp.type = .omni
+                lamp.color = UIColor(hex: 0xffb768)
+                lamp.attenuationStartDistance = 0.12
+                lamp.attenuationEndDistance = 3.6
+                node.light = lamp
+            }
+            node.castsShadow = false
+            return node
+        }
+    }
+
+    private struct Particle {
+        let kind: Kind
+        let node: SCNNode
+        let origin: SIMD3<Float>
+        let travel: SIMD3<Float>
+        let initialSize: Float
+        let growth: Float
+        let opacity: CGFloat
+        let start: Float
+        let duration: Float
+    }
+
     private let root: SCNNode
-    private var live: [SCNNode] = []
+    private var pool: [Kind: [SCNNode]] = [:]
+    private var live: [Particle] = []
     private var random = MatchRandom(seed: 81703)
-    private let glow = texture("EffectFlash", color: UIColor(hex: 0xffcc82), additive: true)
-    private let vapor = texture("EffectCloud", color: UIColor(hex: 0xaab1b4), additive: false)
-    private let dirt = texture("EffectCloud", color: UIColor(hex: 0xa08e75), additive: false)
-    private let flare = texture("EffectFlash", color: UIColor(hex: 0xffb872), additive: true)
-    private let shell: SCNGeometry = {
-        let cylinder = SCNCylinder(radius: 0.012, height: 0.044)
-        cylinder.radialSegmentCount = 8
-        cylinder.firstMaterial = Geometry.material(UIColor(hex: 0xa28758))
-        return cylinder
-    }()
+    private var time: Float = 0
+    private var busy = false
+    private var remoteStarts = 0
+    var templates: [SCNNode] { pool.values.compactMap { $0.first } }
 
-    init(parent: SCNNode) { root = parent }
+    init(parent: SCNNode) {
+        root = parent
+        live.reserveCapacity(72)
+        // Geometry, textures and materials are shared across bursts.
+        for kind in Kind.allCases {
+            let prototype = kind.prototype()
+            let count = kind == .light ? 1 : 5
+            pool[kind] = [prototype] + (0..<count).map { _ in prototype.clone() }
+        }
+    }
 
-    func shot(_ shot: ShotVisual, weapon: WeaponModel?, viewer: Actor, firstPerson: Bool) {
-        let distance = simd_distance(shot.origin, SIMD3(viewer.position.x, viewer.eye, viewer.position.y))
-        let isLocal = shot.actor == viewer.id
-        if shot.weapon.firearm {
-            let near = distance < 37
-            let muzzle = weapon?.pointOfFire(relativeTo: nil) ?? shot.origin + shot.direction * 0.46
-            let source = isLocal && firstPerson && weapon == nil ? shot.origin + shot.direction * 0.57 : muzzle
-            let scale: Float = shot.weapon == .shotgun || shot.weapon == .sniper ? 0.53 : shot.weapon == .pistol ? 0.32 : 0.40
-            if distance < 110 && !(isLocal && firstPerson && weapon == nil) {
-                let image = billboard(glow, width: scale, at: source + shot.direction * 0.07)
-                image.opacity = isLocal && firstPerson ? 0.71 : 0.94
-                image.eulerAngles.z = random.value(-.pi, .pi)
-                add(image, duration: 0.055, motion: .scale(to: 0.83, duration: 0.055))
+    func advance(to now: Float, busy: Bool) {
+        time = now
+        self.busy = busy
+        remoteStarts = 0
+        for index in live.indices.reversed() {
+            let particle = live[index]
+            let node = particle.node
+            let t = max(0, (now - particle.start) / particle.duration)
+            if t >= 1 {
+                node.removeFromParentNode()
+                pool[particle.kind]?.append(node)
+                live.swapAt(index, live.count - 1)
+                live.removeLast()
+                continue
             }
-            if near && !(isLocal && firstPerson && weapon == nil) {
-                let smoke = billboard(vapor, width: scale * 0.98, at: source + shot.direction * 0.16)
-                smoke.opacity = 0.32
-                let lift = shot.direction * 0.44 + SIMD3<Float>(0.13, 0.23, -0.05)
-                add(smoke, duration: 0.49, motion: .group([
-                    move(lift, duration: 0.49), .scale(to: 2.65, duration: 0.49)
-                ]))
-                if let weapon { casing(at: weapon.casingOrigin(), forward: shot.direction) }
-                if isLocal && !firstPerson { localLight(at: source, larger: shot.weapon == .shotgun) }
+            node.opacity = particle.opacity * CGFloat(1 - t * t)
+            if particle.kind == .casing {
+                node.simdPosition = particle.origin + particle.travel * t + SIMD3(0, -0.86 * t * t, 0)
+                node.eulerAngles = SCNVector3(6.6 * t, 4.3 * t, 2 * t)
+            } else if particle.travel != .zero {
+                node.simdPosition = particle.origin + particle.travel * t
             }
+            if particle.growth != 0 {
+                node.simdScale = SIMD3(repeating: particle.initialSize + particle.growth * t)
+            }
+        }
+    }
 
-            if let trace = shot.traces.first {
-                tracer(from: source, to: trace.end, long: shot.weapon == .sniper)
+    // Reserve capacity for the local player, nearby impacts and explosions.
+    @discardableResult
+    private func emit(_ kind: Kind, at origin: SIMD3<Float>, duration: Float, priority: Bool,
+                      travel: SIMD3<Float> = .zero, size: Float = 1, endSize: Float? = nil,
+                      opacity: CGFloat = 1) -> SCNNode? {
+        guard live.count < (busy ? 48 : 72) else { return nil }
+        if !priority {
+            guard live.count < (busy ? 30 : 55), remoteStarts < (busy ? 9 : 18) else { return nil }
+            remoteStarts += 1
+        }
+        // Keep one detached prototype even when all prewarmed nodes are in use.
+        guard let prototype = pool[kind]?.first else { return nil }
+        let node = (pool[kind]?.count ?? 0) > 1 ? pool[kind, default: []].removeLast() : prototype.clone()
+        node.simdPosition = origin
+        node.simdScale = SIMD3(repeating: size)
+        node.eulerAngles = SCNVector3Zero
+        node.opacity = opacity
+        if kind == .flash || kind == .smoke || kind == .dust || kind == .flare {
+            if node.constraints?.isEmpty != false { node.constraints = [SCNBillboardConstraint()] }
+        }
+        live.append(Particle(kind: kind, node: node, origin: origin, travel: travel,
+                             initialSize: size, growth: (endSize ?? size) - size,
+                             opacity: opacity, start: time, duration: duration))
+        root.addChildNode(node)
+        return node
+    }
+
+    func shot(_ shot: ShotVisual, weapon: WeaponModel?, viewer: Actor, firstPerson: Bool, view: CombatView) {
+        let eye = SIMD3(viewer.position.x, viewer.eye, viewer.position.y)
+        let distance = simd_distance(shot.origin, eye)
+        let local = shot.actor == viewer.id
+        let visible = local || view.visible(shot.origin, padding: 2)
+        let incoming = shot.traces.contains { simd_distance_squared($0.end, eye) < 100 }
+        if shot.weapon.firearm && (visible || incoming) {
+            let scope = local && firstPerson && weapon == nil
+            let source = weapon?.pointOfFire(relativeTo: nil) ?? shot.origin + shot.direction * 0.57
+            let large = shot.weapon == .shotgun || shot.weapon == .sniper
+            let scale: Float = large ? 0.53 : shot.weapon == .pistol ? 0.32 : 0.40
+            if visible && distance < 110 && !scope {
+                let flash = emit(.flash, at: source + shot.direction * 0.07, duration: 0.055, priority: local,
+                                 size: scale, endSize: scale * 0.83, opacity: local && firstPerson ? 0.71 : 0.94)
+                flash?.eulerAngles.z = random.value(-.pi, .pi)
+                if local || distance < (busy ? 12 : 37) {
+                    let lift = shot.direction * 0.44 + SIMD3<Float>(0.13, 0.23, -0.05)
+                    emit(.smoke, at: source + shot.direction * 0.16, duration: busy ? 0.28 : 0.49,
+                         priority: local, travel: lift, size: scale, endSize: scale * 2.65, opacity: 0.32)
+                    if let weapon, local || !busy {
+                        let kick = SIMD3(-shot.direction.z, 0.53, shot.direction.x)
+                        emit(.casing, at: weapon.casingOrigin(), duration: 0.51, priority: local, travel: kick)
+                    }
+                    if local && !firstPerson && !busy {
+                        emit(.light, at: source, duration: 0.049, priority: true)?.light?.intensity = large ? 380 : 245
+                    }
+                }
+            }
+            if let trace = shot.traces.first, local || incoming || !busy || distance < 45 {
+                let displacement = trace.end - source
+                let length = simd_length(displacement)
+                if length > 0.75 {
+                    let direction = displacement / length
+                    let offset = direction * min(0.77, length * 0.38)
+                    let segment = direction * min(shot.weapon == .sniper ? 3.2 : 1.75, length * 0.45)
+                    beam(.tracer, from: source + offset, segment: segment, travel: displacement - offset - segment,
+                         width: shot.weapon == .sniper ? 0.026 : 0.019, duration: min(0.095, 0.035 + length / 1750),
+                         priority: local || incoming)
+                }
             }
         }
         for trace in shot.traces where trace.contact != .air {
-            let sight = SIMD3(viewer.position.x, viewer.eye, viewer.position.y)
-            if simd_distance(trace.end, sight) > 108 { continue }
-            impact(trace, from: shot.direction, near: simd_distance(trace.end, sight) < 36)
+            let range = simd_distance(trace.end, eye)
+            guard range < 108, local || range < 10 || view.visible(trace.end, padding: 1) else { continue }
+            let center = trace.end - shot.direction * 0.025
+            let size: Float = center.y < 0.16 ? 0.38 : 0.24
+            emit(trace.contact == .actor ? .smoke : .dust, at: center, duration: busy ? 0.24 : 0.4,
+                 priority: local || range < 10, travel: -shot.direction * 0.19 + SIMD3(0, 0.29, 0),
+                 size: size, endSize: size * 2.1, opacity: trace.contact == .actor ? 0.43 : 0.64)
+            if range < 36 && center.y >= 0.16 && trace.contact == .surface && (!busy || local) {
+                for _ in 0..<(busy ? 1 : 4) {
+                    let offset = -shot.direction * random.value(0.24, 0.56)
+                        + SIMD3(random.value(-0.23, 0.23), random.value(-0.05, 0.38), random.value(-0.23, 0.23))
+                    beam(.spark, from: center, segment: offset * 0.21, travel: offset, width: 0.012,
+                         duration: 0.19, priority: false)
+                }
+            }
+            if busy && !local { break }
         }
+    }
+
+    private func beam(_ kind: Kind, from start: SIMD3<Float>, segment: SIMD3<Float>,
+                      travel: SIMD3<Float>, width: Float, duration: Float, priority: Bool) {
+        let length = simd_length(segment)
+        guard length > 0.001,
+              let node = emit(kind, at: start + segment / 2, duration: duration, priority: priority,
+                              travel: travel, opacity: kind == .tracer ? 0.65 : 1) else { return }
+        node.simdOrientation = simd_quatf(from: SIMD3(0, 0, -1), to: segment / length)
+        node.simdScale = SIMD3(width, width, length)
     }
 
     func explosion(at point: Point) {
         let center = SIMD3(point.x, Float(0.31), point.y)
-        let light = billboard(flare, width: 1.55, at: center + SIMD3(0, 0.47, 0))
-        add(light, duration: 0.28, motion: .scale(to: 3.3, duration: 0.28))
-        let ringGeometry = SCNTorus(ringRadius: 0.43, pipeRadius: 0.008)
-        ringGeometry.ringSegmentCount = 38
-        let ring = Geometry.paint(ringGeometry, UIColor(hex: 0xffd48a), glow: true)
-        ring.simdPosition = center - SIMD3(0, 0.23, 0)
-        ring.opacity = 0.57
-        add(ring, duration: 0.37, motion: .scale(to: 12.0, duration: 0.37))
-        for i in 0..<4 {
-            let angle = Float(i) * .pi / 2 + random.value(-0.15, 0.15)
+        emit(.flare, at: center + SIMD3(0, 0.47, 0), duration: 0.28, priority: true, size: 1.55, endSize: 5.1)
+        emit(.ring, at: center - SIMD3(0, 0.23, 0), duration: 0.37, priority: true, endSize: 12, opacity: 0.57)
+        for i in 0..<(busy ? 2 : 4) {
+            let angle = Float(i) * .pi / (busy ? 1 : 2) + random.value(-0.15, 0.15)
             let along = SIMD3<Float>(cos(angle), 0, sin(angle))
-            let cloud = billboard(dirt, width: 1.08, at: center + along * 0.40)
-            cloud.opacity = 0.68
-            add(cloud, duration: 0.89, motion: .group([
-                move(along * 1.7 + SIMD3(0, 0.66, 0), duration: 0.89), .scale(to: 3.9, duration: 0.89)
-            ]))
+            emit(.dust, at: center + along * 0.40, duration: 0.89, priority: false,
+                 travel: along * 1.7 + SIMD3(0, 0.66, 0), size: 1.08, endSize: 4.2, opacity: 0.68)
         }
-    }
-
-    private func tracer(from start: SIMD3<Float>, to end: SIMD3<Float>, long: Bool) {
-        let displacement = end - start
-        let distance = simd_length(displacement)
-        guard distance > 0.75 else { return }
-        let direction = displacement / distance
-        let offset = direction * min(0.77, distance * 0.38)
-        let segment = direction * min(long ? 3.2 : 1.75, distance * 0.45)
-        let node = Geometry.beam(from: start + offset, to: start + offset + segment, width: long ? 0.026 : 0.019,
-                                 color: UIColor(hex: 0xffd490))
-        node.opacity = 0.65
-        let duration = Double(min(0.095, 0.035 + distance / 1750))
-        add(node, duration: duration, motion: move(displacement - offset - segment, duration: duration))
-    }
-
-    private func impact(_ trace: ShotTrace, from direction: SIMD3<Float>, near: Bool) {
-        let center = trace.end - direction * 0.025
-        let ground = center.y < 0.16
-        let cloud = billboard(trace.contact == .actor ? vapor : dirt, width: ground ? 0.38 : 0.24, at: center)
-        cloud.opacity = trace.contact == .actor ? 0.43 : 0.64
-        add(cloud, duration: 0.40, motion: .group([
-            move(-direction * 0.19 + SIMD3(0, 0.29, 0), duration: 0.40), .scale(to: 2.1, duration: 0.40)
-        ]))
-        if near && !ground && trace.contact == .surface {
-            for _ in 0..<4 {
-                let offset = -direction * random.value(0.24, 0.56)
-                    + SIMD3(random.value(-0.23, 0.23), random.value(-0.05, 0.38), random.value(-0.23, 0.23))
-                let spark = Geometry.beam(from: center, to: center + offset * 0.21, width: 0.012,
-                                          color: UIColor(hex: 0xffbd71))
-                add(spark, duration: 0.19, motion: move(offset, duration: 0.19))
-            }
-        }
-    }
-
-    private func casing(at origin: SIMD3<Float>, forward: SIMD3<Float>) {
-        let node = SCNNode(geometry: shell)
-        node.simdPosition = origin
-        let kick = SIMD3(-forward.z * 0.47, 0.24, forward.x * 0.47)
-        let arc = SCNAction.sequence([
-            move(kick, duration: 0.125),
-            move(kick * 1.18 - SIMD3(0, 0.57, 0), duration: 0.38)
-        ])
-        add(node, duration: 0.51, motion: .group([
-            arc, .rotateBy(x: 6.6, y: 4.3, z: 2.0, duration: 0.51)
-        ]))
-    }
-
-    private func localLight(at origin: SIMD3<Float>, larger: Bool) {
-        let node = SCNNode()
-        node.simdPosition = origin
-        let light = SCNLight()
-        light.type = .omni
-        light.intensity = larger ? 380 : 245
-        light.color = UIColor(hex: 0xffb768)
-        light.attenuationStartDistance = 0.12
-        light.attenuationEndDistance = 3.6
-        node.light = light
-        add(node, duration: 0.049)
-    }
-
-    private func billboard(_ material: SCNMaterial, width: Float, at position: SIMD3<Float>) -> SCNNode {
-        let plane = SCNPlane(width: CGFloat(width), height: CGFloat(width))
-        plane.firstMaterial = material
-        let node = SCNNode(geometry: plane)
-        node.simdPosition = position
-        node.constraints = [SCNBillboardConstraint()]
-        // Transparent effects sort after the scene and retain depth tests against cover.
-        node.renderingOrder = 5
-        return node
-    }
-
-    private func add(_ node: SCNNode, duration: TimeInterval, motion: SCNAction? = nil) {
-        live.removeAll { $0.parent == nil }
-        if live.count >= 72 { live.removeFirst().removeFromParentNode() }
-        node.castsShadow = false
-        root.addChildNode(node)
-        live.append(node)
-        let fade = SCNAction.fadeOut(duration: duration)
-        fade.timingMode = .easeIn
-        let animation = motion.map { SCNAction.group([fade, $0]) } ?? fade
-        node.runAction(.sequence([animation, .removeFromParentNode()]))
-    }
-
-    private func move(_ offset: SIMD3<Float>, duration: TimeInterval) -> SCNAction {
-        .moveBy(x: CGFloat(offset.x), y: CGFloat(offset.y), z: CGFloat(offset.z), duration: duration)
     }
 }
 

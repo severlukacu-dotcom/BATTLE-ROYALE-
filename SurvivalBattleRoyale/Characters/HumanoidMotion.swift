@@ -37,7 +37,7 @@ struct HumanoidMotion {
     private var lead: Float = 1
 
     mutating func sample(_ actor: Actor, delta: Float) -> HumanoidPose {
-        let dt = bounded(delta, 0, 0.067)
+        let dt = bounded(delta, 0, 0.13)
         let airborne = !actor.parachute && abs(actor.verticalSpeed) > 0.001
         if airborne && !jumping {
             lead = sin(phase) >= 0 ? 1 : -1

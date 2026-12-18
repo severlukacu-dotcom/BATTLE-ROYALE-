@@ -18,9 +18,40 @@ final class WeaponModel {
         ($0, WeaponArt.compact(WeaponArt.build($0)))
     })
 
-    init(_ weapon: Weapon, firstPerson: Bool = false) {
+    static var combatTemplates: [SCNNode] { Array(library.values) + Array(distantLibrary.values) }
+
+    private static let distantLibrary: [Weapon: SCNNode] = library.filter { $0.key.firearm }.compactMapValues { template in
+        guard let muzzle = template.childNode(withName: "muzzle", recursively: false) else { return nil }
+        let mesh = SCNNode()
+        let material = Geometry.material(Geometry.steel)
+        let length = -muzzle.position.z
+        func part(_ x: Float, _ y: Float, _ z: Float, height: Float, depth: Float) {
+            let box = SCNBox(width: CGFloat(x), height: CGFloat(y), length: CGFloat(z), chamferRadius: 0)
+            box.firstMaterial = material
+            let node = SCNNode(geometry: box)
+            node.simdPosition = SIMD3(0, height, depth)
+            mesh.addChildNode(node)
+        }
+        let stock: Float = length < 0.5 ? 0.04 : 0.22
+        part(0.084, 0.14, length * 0.64 + stock, height: 0.02, depth: stock / 2 - length * 0.32)
+        part(0.04, 0.04, length * 0.36, height: muzzle.position.y, depth: -length * 0.82)
+        part(0.064, 0.17, 0.1, height: -0.10, depth: -0.08)
+        let model = SCNNode()
+        let shell = mesh.flattenedClone()
+        shell.castsShadow = false
+        model.addChildNode(shell)
+        for name in ["muzzle", "rear", "support", "ejection"] {
+            if let anchor = template.childNode(withName: name, recursively: false) {
+                model.addChildNode(anchor.clone())
+            }
+        }
+        return model
+    }
+
+    init(_ weapon: Weapon, firstPerson: Bool = false, distant: Bool = false) {
         self.weapon = weapon
-        let model = Self.library[weapon]?.clone() ?? SCNNode()
+        let simple = distant ? Self.distantLibrary[weapon] : nil
+        let model = (simple ?? Self.library[weapon])?.clone() ?? SCNNode()
         root = model
         magazine = model.childNode(withName: "magazine", recursively: false) ?? SCNNode()
         action = model.childNode(withName: "action", recursively: false) ?? SCNNode()

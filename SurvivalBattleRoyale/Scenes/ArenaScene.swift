@@ -9,6 +9,12 @@ final class ArenaScene {
     private let arena: Arena
     private let landscape: ArenaLandscape
     private var cameraRig = MatchCamera()
+    var targetFPS = 30
+    var aspect: Float = 2.4
+    private(set) var budget = CombatBudget()
+    private var lastRingRadius: Float = -1
+    private var lastRingCenter: Point?
+    private var nextDropID = -1
     private let dynamics = SCNNode()
     private let ring = SCNNode()
     private let ringMarkers = SCNNode()
@@ -57,11 +63,18 @@ final class ArenaScene {
             ringMarkers.addChildNode(marker)
         }
         dynamics.addChildNode(ringMarkers)
-        update(simulation.state, firstPerson: false, delta: 0, interpolation: 0)
+        _ = update(simulation.state, firstPerson: false, delta: 0, interpolation: 0)
     }
 
     func useUltraShadowBudget(_ reduced: Bool?) {
         landscape.useUltraShadowBudget(reduced)
+    }
+
+    func prepareCombat(on renderer: SCNSceneRenderer) {
+        // Use the descent to upload the shared geometry and textures. Never
+        // synchronously wait for a weapon or impact texture on a shot.
+        let templates = WeaponModel.combatTemplates + effects.templates
+        renderer.prepare(templates, completionHandler: nil)
     }
 
     func shotCamera(firstPerson: Bool) -> ShotCameraRequest {
@@ -75,15 +88,18 @@ final class ArenaScene {
                 if shot.actor == 0 { viewKick = state.elapsed }
             }
         }
-        update(state, firstPerson: firstPerson, delta: delta, interpolation: interpolation)
         let viewer = state.actors.first(where: { $0.alive && $0.team == 0 }) ?? state.actors[0]
+        budget.update(actors: state.actors, viewer: viewer, events: events, time: state.elapsed + interpolation,
+                      delta: delta, targetFPS: targetFPS)
+        let view = update(state, firstPerson: firstPerson, delta: delta, interpolation: interpolation)
+        guard !events.isEmpty else { return }
         for event in events {
             switch event {
             case let .shot(shot):
                 let localFPS = (firstPerson || optic != nil) && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
                 let weapon = localFPS ? (viewModel.isHidden ? nil : viewWeapon) : actors[shot.actor].mountedWeapon
                 effects.shot(shot, weapon: weapon?.weapon == shot.weapon ? weapon : nil,
-                             viewer: viewer, firstPerson: localFPS)
+                             viewer: viewer, firstPerson: localFPS, view: view)
             case let .explosion(position):
                 effects.explosion(at: position)
             case .reload, .damage, .pickup:
@@ -92,7 +108,7 @@ final class ArenaScene {
         }
     }
 
-    private func update(_ state: MatchState, firstPerson: Bool, delta: Float, interpolation: Float) {
+    private func update(_ state: MatchState, firstPerson: Bool, delta: Float, interpolation: Float) -> CombatView {
         let human = state.actors[0]
         let player = human.alive ? human : state.actors.first { $0.team == 0 && $0.alive } ?? human
         let aiming = player.id == 0 && state.aiming
@@ -100,26 +116,30 @@ final class ArenaScene {
         let frame = cameraRig.update(arena: arena, subject: player, pitch: pitch, aiming: aiming,
                                      preferFirstPerson: firstPerson && human.alive, delta: delta)
         let renderTime = state.elapsed + interpolation
-        landscape.update(around: player.position)
+        let view = CombatView(frame: frame, aspect: aspect, busy: budget.busy)
+        effects.advance(to: renderTime, busy: budget.busy)
+        landscape.update(around: player.position, busy: budget.busy)
         for actor in state.actors {
-            let offset = actor.position - player.position
-            let altitude = actor.altitude - player.altitude
-            let distance = sqrt(offset.x * offset.x + offset.y * offset.y + altitude * altitude)
-            actors[actor.id].render(actor, time: renderTime, delta: delta, interpolation: interpolation, pitch: actor.id == 0 ? state.pitch : 0,
-                                    hideBody: actor.id == player.id && frame.hideFollowedBody, distance: distance)
+            actors[actor.id].render(actor, time: renderTime, interpolation: interpolation,
+                                    pitch: actor.id == 0 ? state.pitch : 0, viewer: player, view: view)
         }
-        let activeDrops = Set(state.drops.map(\.id))
-        for id in Array(drops.keys) where !activeDrops.contains(id) {
-            drops.removeValue(forKey: id)?.removeFromParentNode()
+        // New drops always consume a unique ID, including same-count weapon swaps.
+        if drops.count != state.drops.count || nextDropID != state.nextID {
+            nextDropID = state.nextID
+            let activeDrops = Set(state.drops.map(\.id))
+            for id in Array(drops.keys) where !activeDrops.contains(id) {
+                drops.removeValue(forKey: id)?.removeFromParentNode()
+            }
+            for drop in state.drops where drops[drop.id] == nil {
+                let node = lootNode(drop)
+                dynamics.addChildNode(node)
+                drops[drop.id] = node
+            }
         }
-        for drop in state.drops where drops[drop.id] == nil {
-            let node = lootNode(drop)
-            dynamics.addChildNode(node)
-            drops[drop.id] = node
-        }
-        let activeNovas = Set(state.novas.map(\.id))
-        for id in Array(novas.keys) where !activeNovas.contains(id) {
-            novas.removeValue(forKey: id)?.removeFromParentNode()
+        if !novas.isEmpty {
+            for id in Array(novas.keys) where !state.novas.contains(where: { $0.id == id }) {
+                novas.removeValue(forKey: id)?.removeFromParentNode()
+            }
         }
         for nova in state.novas {
             let node: SCNNode
@@ -137,8 +157,10 @@ final class ArenaScene {
 
         ring.isHidden = !state.config.mode.battleRoyale
         ringMarkers.isHidden = ring.isHidden
-        if !ring.isHidden {
+        if !ring.isHidden && (lastRingRadius != state.zone.radius || lastRingCenter != state.zone.center) {
             let zone = state.zone
+            lastRingRadius = zone.radius
+            lastRingCenter = zone.center
             ring.position = SCNVector3(zone.center.x, 0.09, zone.center.y)
             ring.scale = SCNVector3(zone.radius, 1, zone.radius)
             ringMarkers.position = ring.position
@@ -157,6 +179,7 @@ final class ArenaScene {
         renderViewWeapon(player, time: renderTime, interpolation: interpolation,
                          visible: frame.firstPerson && optic != .scope)
         SCNTransaction.commit()
+        return view
     }
 
     private func renderViewWeapon(_ player: Actor, time: Float, interpolation: Float, visible: Bool) {
