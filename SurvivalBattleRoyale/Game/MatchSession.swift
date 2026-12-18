@@ -2,10 +2,10 @@ import SwiftUI
 import UIKit
 
 final class MatchAimOverlay: ObservableObject {
-    @Published private(set) var display = AimDisplay()
+    @Published private(set) var blocked = false
 
-    func update(_ next: AimDisplay) {
-        if display != next { display = next }
+    func update(blocked next: Bool) {
+        if blocked != next { blocked = next }
     }
 }
 
@@ -28,6 +28,7 @@ final class MatchSession: ObservableObject {
     private var lastSave: Float
     private var didFinish = false
     var onFinish: ((MatchResult) -> Void)?
+    var presentationTime: TimeInterval { Double(simulation.state.elapsed) + accumulator }
 
     init(simulation: Simulation, store: MatchStore) {
         self.simulation = simulation
@@ -67,7 +68,7 @@ final class MatchSession: ObservableObject {
     func toggleCamera() {
         firstPerson.toggle()
         world.render(simulation.state, events: [], firstPerson: firstPerson, delta: 0)
-        aimOverlay.update(world.aimDisplay)
+        updateAimIndicator()
     }
 
     func pause() {
@@ -98,14 +99,17 @@ final class MatchSession: ObservableObject {
         // bots and weapon cadence continue on the fixed simulation clock.
         simulation.applyLook(input.takeLook())
         while accumulator >= step {
-            simulation.update(Float(step), controls: input.takeControls())
+            var controls = input.takeControls()
+            if controls.fire { controls.shotCamera = world.shotCamera(firstPerson: firstPerson) }
+            simulation.update(Float(step), controls: controls)
             accumulator -= step
         }
         let events = simulation.events
         simulation.events.removeAll(keepingCapacity: true)
         let state = simulation.state
-        world.render(state, events: events, firstPerson: firstPerson, delta: Float(frameDelta))
-        aimOverlay.update(world.aimDisplay)
+        world.render(state, events: events, firstPerson: firstPerson, delta: Float(frameDelta),
+                     interpolation: Float(accumulator))
+        updateAimIndicator()
         audio.process(events, player: simulation.player, actors: state.actors, time: state.elapsed)
         if state.elapsed - lastReadout >= 0.09 { publish() }
 
@@ -117,6 +121,16 @@ final class MatchSession: ObservableObject {
             store.save(state, publish: false)
             lastSave = state.elapsed
         }
+    }
+
+    private func updateAimIndicator() {
+        let player = simulation.player
+        guard player.alive, !player.parachute, player.equipped.firearm, let sight = world.sight else {
+            aimOverlay.update(blocked: false)
+            return
+        }
+        let eye = SIMD3(player.position.x, player.eye, player.position.y)
+        aimOverlay.update(blocked: simulation.centeredAim(from: eye, through: sight, weapon: player.equipped).blocked)
     }
 
     private func publish() {

@@ -8,6 +8,6 @@ mkdir -p "$work"
   "$source/Game/MatchTypes.swift" "$source/Game/Simulation.swift" "$source/Maps/Arena.swift" \
   "$source/Maps/ArenaArt.swift" "$source/Scenes/MatchCamera.swift" \
   "$source/Game/TouchInput.swift" "$source/Characters/HumanoidMotion.swift" \
-  "$source/Weapons/Weapon.swift" "$source/AI/BotBrain.swift" "$root/Scripts/SimulationSmoke.swift" \
+  "$source/Weapons/Weapon.swift" "$source/Weapons/WeaponMotion.swift" "$source/AI/BotBrain.swift" "$root/Scripts/SimulationSmoke.swift" \
   -o "$work/smoke"
 "$work/smoke"

@@ -11,7 +11,9 @@ final class MatchAudio {
     func process(_ events: [GameEvent], player: Actor, actors: [Actor], time: Float) {
         for event in events {
             switch event {
-            case let .shot(actor, weapon, _, _, _):
+            case let .shot(shot):
+                let actor = shot.actor
+                let weapon = shot.weapon
                 let distance = magnitude(player.position - actors[actor].position)
                 guard distance < 43 else { continue }
                 play(weapon.rawValue, time: time, volume: actor == 0 ? 0.71 : 0.38 * max(0.12, 1 - distance / 43))

@@ -181,7 +181,9 @@ final class Simulation {
         actor.moving = magnitude(movement) > 0.04
         actor.position = arena.move(from: actor.position, by: movement * speed * delta, height: actor.altitude)
         state.actors[0] = actor
-        if controls.fire && !actor.parachute { fire(0, pitch: state.pitch) }
+        if controls.fire && !actor.parachute {
+            fire(0, pitch: state.pitch, camera: controls.shotCamera)
+        }
     }
 
     private func advanceActor(_ index: Int, _ delta: Float) {
@@ -285,7 +287,26 @@ final class Simulation {
         events.append(.reload(index, slot.weapon))
     }
 
-    func fire(_ index: Int, pitch: Float) {
+    func centeredAim(from eye: SIMD3<Float>, through sight: CameraSight, weapon: Weapon)
+        -> (direction: SIMD3<Float>, blocked: Bool) {
+        let offset = eye - sight.position
+        let reach = weapon.stats.reach + max(0, shotDot(offset, sight.direction))
+        let surface = arena.obstruction(from: sight.position, direction: sight.direction, limit: reach)
+        let target = rayImpact(from: sight.position, direction: sight.direction, distance: surface,
+                               owner: 0, melee: false).distance
+        let delta = sight.position + sight.direction * target - eye
+        guard shotDot(delta, sight.direction) > 0.22 else { return (sight.direction, true) }
+        let length = sqrt(shotDot(delta, delta))
+        let direction = delta / length
+        let path = arena.obstruction(from: eye, direction: direction, limit: length)
+        return (direction, path < length - 0.045 || (surface < reach && target == surface && length < 2.6))
+    }
+
+    private func shotDot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+        a.x * b.x + a.y * b.y + a.z * b.z
+    }
+
+    func fire(_ index: Int, pitch: Float, camera: ShotCameraRequest? = nil) {
         let actor = state.actors[index]
         let weapon = actor.equipped
         let stats = weapon.stats
@@ -304,16 +325,29 @@ final class Simulation {
             let target = arena.clamp(actor.position + direction * stats.reach * bounded(0.69 + pitch, 0.25, 1))
             state.novas.append(Nova(id: state.nextID, owner: index, origin: actor.position, target: target))
             state.nextID += 1
-            events.append(.shot(actor: index, weapon: weapon, from: from, to: from, hit: false))
+            events.append(.shot(ShotVisual(actor: index, weapon: weapon, origin: from,
+                                          direction: SIMD3(direction.x, 0, direction.y), traces: [])))
             return
         }
 
+        var yaw = actor.yaw
+        var elevation = pitch
+        if index == 0, weapon.firearm, let camera {
+            var rig = camera.rig
+            let frame = rig.update(arena: arena, subject: actor, pitch: pitch, aiming: state.aiming,
+                                   preferFirstPerson: camera.firstPerson, delta: 0)
+            let aim = centeredAim(from: from, through: frame.sight, weapon: weapon).direction
+            yaw = atan2(aim.x, -aim.z)
+            elevation = asin(bounded(aim.y, -1, 1))
+        }
+
         let focus: Float = index == 0 && state.aiming ? 0.46 : 1
+        var traces: [ShotTrace] = []
         let spread = stats.spread * focus + (index == 0 || weapon == .melee ? 0 : state.config.difficulty.error)
         for pellet in 0..<stats.pellets {
-            let angle = actor.yaw + state.random.value(-spread, spread)
+            let angle = yaw + state.random.value(-spread, spread)
             let forward = facing(angle)
-            let vertical = pitch + state.random.value(-spread * 0.6, spread * 0.6)
+            let vertical = elevation + state.random.value(-spread * 0.6, spread * 0.6)
             let ray = SIMD3(forward.x * cos(vertical), sin(vertical), forward.y * cos(vertical))
             let blocked = arena.obstruction(from: from, direction: ray, limit: stats.reach)
             let impact = rayImpact(from: from, direction: ray, distance: blocked, owner: index, melee: weapon == .melee)
@@ -324,9 +358,14 @@ final class Simulation {
                 hurt(victim, amount: stats.damage * falloff * scale, owner: index)
             }
             if pellet < 3 {
-                events.append(.shot(actor: index, weapon: weapon, from: from, to: end, hit: impact.actor != nil || blocked < stats.reach))
+                let contact: ShotContact = impact.actor != nil ? .actor : blocked < stats.reach ? .surface : .air
+                traces.append(ShotTrace(end: end, contact: contact))
             }
         }
+        let heading = facing(yaw)
+        let visualDirection = SIMD3(heading.x * cos(elevation), sin(elevation), heading.y * cos(elevation))
+        events.append(.shot(ShotVisual(actor: index, weapon: weapon, origin: from,
+                                      direction: visualDirection, traces: traces)))
         if index == 0 { state.pitch = bounded(state.pitch + stats.kick * focus, -0.85, 0.62) }
     }
 

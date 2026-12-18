@@ -4,6 +4,7 @@ enum Weapon: String, CaseIterable, Codable, Identifiable {
     case rifle, sniper, smg, shotgun, pistol, grenade, melee
 
     var id: String { rawValue }
+    var firearm: Bool { self != .grenade && self != .melee }
 
     struct Stats {
         let name: String

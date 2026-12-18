@@ -8,6 +8,7 @@ struct SimulationSmoke {
         modes()
         cameraAndLandscape()
         fireDragAndPosture()
+        centeredSightAndWeaponMotion()
         print("Simulation smoke tests passed.")
     }
 
@@ -153,7 +154,8 @@ struct SimulationSmoke {
             let direction = tps.focus - tps.position
             require(abs(direction.x) < 0.001 && abs(direction.y) < 0.001 && direction.z > 31.9,
                     "A nearby wall changed the TPS camera's look direction.")
-            require(tps.aimDisplay.blocked != nil, "The reticle did not mark the nearby surface.")
+            require(tps.sight.position == tps.position && tps.sight.direction.z > 0.999,
+                    "The firing sight did not follow the center of the camera.")
 
             player.position.y = wall - 3
             player.yaw = 2.48
@@ -245,6 +247,65 @@ struct SimulationSmoke {
         for _ in 0..<12 { landing = motion.sample(simulation.player, delta: timestep) }
         require(abs(landing.hipsHeight - standing.hipsHeight) < 0.006,
                 "The landing pose did not return to standing.")
+    }
+
+    static func centeredSightAndWeaponMotion() {
+        let simulation = Simulation(config: .init(mode: .training), seed: 94)
+        simulation.state.actors[0].position = .zero
+        simulation.state.actors[0].yaw = 0
+        simulation.state.actors[0].slots.append(WeaponSlot(.sniper))
+        simulation.state.actors[0].selected = simulation.player.slots.count - 1
+        simulation.state.aiming = true
+        simulation.state.pitch = 0
+        for index in simulation.state.actors.indices.dropFirst() {
+            simulation.state.actors[index].health = 0
+        }
+        simulation.state.actors[1].health = 100
+        simulation.state.actors[1].position = Point(0.48, -5)
+        let rig = MatchCamera()
+        simulation.fire(0, pitch: 0, camera: ShotCameraRequest(rig: rig, firstPerson: false))
+        require(simulation.state.actors[1].health < 100, "The aimed TPS shot missed the target under the centered reticle.")
+        guard case let .shot(fired)? = simulation.events.last else {
+            require(false, "The shot did not emit its presentation event.")
+            return
+        }
+        require(fired.direction.x > 0.03 && fired.traces.count == 1,
+                "The shot did not converge from the player to the camera's target.")
+
+        let wall = simulation.arena.cover[0]
+        let eye = SIMD3(wall.position.x, Float(1.4), wall.position.y + wall.halfSize.y + 0.60)
+        let shoulderView = CameraSight(position: eye + SIMD3(wall.halfSize.x + 0.56, 0.10, 2.3),
+                                        direction: SIMD3(0, 0, -1))
+        let covered = simulation.centeredAim(from: eye, through: shoulderView, weapon: .rifle)
+        require(covered.blocked, "An angled camera supplied an unobstructed shot through solid cover.")
+
+        for weapon in Weapon.allCases {
+            let ready = WeaponMotion.sample(weapon, reload: 0, sinceShot: 2)
+            let recoil = WeaponMotion.sample(weapon, reload: 0, sinceShot: 0.02)
+            require(ready.recoil == 0 && ready.magazineVisible && ready.tilt == 0 && recoil.recoil > 0.50,
+                    "The weapon pose did not reset or produce its recoil.")
+            if weapon.stats.reload > 0 {
+                let mid = WeaponMotion.sample(weapon, reload: weapon.stats.reload * 0.54, sinceShot: 2)
+                require(mid.dip > 0.14 && mid.tilt < -0.20, "Reload never lowers the selected weapon.")
+                if weapon == .rifle || weapon == .pistol || weapon == .smg {
+                    let seat = WeaponMotion.sample(weapon, reload: weapon.stats.reload * 0.34, sinceShot: 2)
+                    require(!mid.magazineVisible && seat.magazineVisible && seat.magazine < 0.9,
+                            "The staged magazine did not release and return.")
+                }
+            }
+        }
+
+        simulation.events.removeAll()
+        simulation.state.actors[0].cooldown = 0
+        simulation.state.actors[0].slots.append(WeaponSlot(.shotgun))
+        simulation.state.actors[0].selected = simulation.player.slots.count - 1
+        simulation.fire(0, pitch: 0)
+        let buckshot = simulation.events.compactMap { event -> ShotVisual? in
+            if case let .shot(shot) = event { return shot }
+            return nil
+        }
+        require(buckshot.count == 1 && buckshot[0].traces.count == 3,
+                "A shotgun trigger must emit a single animation and sound event with several impacts.")
     }
 
     static func modes() {

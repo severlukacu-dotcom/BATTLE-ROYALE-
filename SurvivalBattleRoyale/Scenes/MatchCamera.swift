@@ -1,9 +1,13 @@
 import Foundation
 
-struct AimDisplay: Equatable {
-    // Offsets from screen center, expressed in viewport heights.
-    var guide: Point = .zero
-    var blocked: Point?
+struct CameraSight {
+    let position: SIMD3<Float>
+    let direction: SIMD3<Float>
+}
+
+struct ShotCameraRequest {
+    let rig: MatchCamera
+    let firstPerson: Bool
 }
 
 struct MatchCameraFrame {
@@ -12,7 +16,7 @@ struct MatchCameraFrame {
     let fieldOfView: Float
     let firstPerson: Bool
     let hideFollowedBody: Bool
-    let aimDisplay: AimDisplay
+    let sight: CameraSight
 }
 
 struct MatchCamera {
@@ -38,8 +42,6 @@ struct MatchCamera {
         let cosine = cos(looking)
         let sine = sin(looking)
         let ray = SIMD3(forward.x * cosine, sine, forward.y * cosine)
-        let up = SIMD3(-forward.x * sine, cosine, -forward.y * sine)
-        let rightAxis = SIMD3(right.x, 0, right.y)
 
         let wantedFOV: Float = subject.parachute ? 72 : aiming ? (subject.equipped == .sniper ? 31 : 46) : 64
         let frame = bounded(delta, 0, 0.067)
@@ -49,29 +51,10 @@ struct MatchCamera {
         eyeHeight += (wantedHeight - eyeHeight) * response
         let anchor = SIMD3(eye.x, subject.altitude + eyeHeight, eye.z)
 
-        let makeDisplay = { (position: SIMD3<Float>, fieldOfView: Float) -> AimDisplay in
-            guard !subject.parachute else { return AimDisplay() }
-            let scale = 2 * tan(fieldOfView * .pi / 360)
-            func project(_ distance: Float) -> Point {
-                let point = eye + ray * distance - position
-                let depth = max(0.25, Self.dot(point, ray)) * scale
-                return Point(Self.dot(point, rightAxis), -Self.dot(point, up)) / depth
-            }
-
-            // Keep the main reticle at a consistent convergence distance during a pan.
-            // A separate dot marks a nearby surface along the real shot ray.
-            let guide = project(42)
-            let shortRange = min(8, subject.equipped.stats.reach)
-            let contact = arena.obstruction(from: eye, direction: ray, limit: shortRange)
-            guard contact < shortRange - 0.01 else { return AimDisplay(guide: guide) }
-            let blocked = project(contact)
-            let visible = magnitude(blocked - guide) > 0.021 && magnitude(blocked) < 0.32
-            return AimDisplay(guide: guide, blocked: visible ? blocked : nil)
-        }
         if firstPerson {
             return MatchCameraFrame(position: anchor, focus: anchor + ray * 32, fieldOfView: fieldOfView,
                                     firstPerson: true, hideFollowedBody: true,
-                                    aimDisplay: makeDisplay(anchor, fieldOfView))
+                                    sight: CameraSight(position: anchor, direction: ray))
         }
 
         let normalArm: SIMD3<Float>
@@ -109,7 +92,7 @@ struct MatchCamera {
 
         return MatchCameraFrame(position: position, focus: position + ray * 32, fieldOfView: fieldOfView,
                                 firstPerson: false, hideFollowedBody: bodyHidden,
-                                aimDisplay: makeDisplay(position, fieldOfView))
+                                sight: CameraSight(position: position, direction: ray))
     }
 
     private static func dot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {

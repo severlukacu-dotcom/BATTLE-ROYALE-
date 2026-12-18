@@ -4,7 +4,7 @@ import UIKit
 final class ArenaScene {
     let scene = SCNScene()
     let camera = SCNNode()
-    private(set) var aimDisplay = AimDisplay()
+    private(set) var sight: CameraSight?
     private let arena: Arena
     private let landscape: ArenaLandscape
     private var cameraRig = MatchCamera()
@@ -14,14 +14,18 @@ final class ArenaScene {
     private var actors: [CharacterModel] = []
     private var drops: [Int: SCNNode] = [:]
     private var novas: [Int: SCNNode] = [:]
-    private var effects: [SCNNode] = []
+    private lazy var effects = BattleEffects(parent: dynamics)
     private let viewModel = SCNNode()
-    private var viewWeapon: Weapon?
+    private var viewWeapon: WeaponModel?
     private var viewKick: Float = -10
 
     init(simulation: Simulation) {
         arena = simulation.arena
         landscape = ArenaLandscape(arena: arena, scene: scene)
+        if let sky = scene.background.contents as? [UIImage] {
+            scene.lightingEnvironment.contents = sky
+            scene.lightingEnvironment.intensity = 0.68
+        }
 
         let lens = SCNCamera()
         lens.zNear = 0.065
@@ -51,54 +55,51 @@ final class ArenaScene {
             ringMarkers.addChildNode(marker)
         }
         dynamics.addChildNode(ringMarkers)
-        update(simulation.state, firstPerson: false, delta: 0)
+        update(simulation.state, firstPerson: false, delta: 0, interpolation: 0)
     }
 
-    func render(_ state: MatchState, events: [GameEvent], firstPerson: Bool, delta: Float) {
+    func shotCamera(firstPerson: Bool) -> ShotCameraRequest {
+        ShotCameraRequest(rig: cameraRig, firstPerson: firstPerson)
+    }
+
+    func render(_ state: MatchState, events: [GameEvent], firstPerson: Bool, delta: Float, interpolation: Float = 0) {
+        for event in events {
+            if case let .shot(shot) = event {
+                actors[shot.actor].animateShot(at: state.elapsed)
+                if shot.actor == 0 { viewKick = state.elapsed }
+            }
+        }
+        update(state, firstPerson: firstPerson, delta: delta, interpolation: interpolation)
+        let viewer = state.actors.first(where: { $0.alive && $0.team == 0 }) ?? state.actors[0]
         for event in events {
             switch event {
-            case let .shot(actor, weapon, from, to, hit):
-                actors[actor].animateShot(at: state.elapsed)
-                if actor == 0 { viewKick = state.elapsed }
-                if weapon != .grenade && weapon != .melee {
-                    let trace = Geometry.beam(from: from, to: to, width: weapon == .sniper ? 0.038 : 0.022,
-                                              color: actor == 0 ? Geometry.mint : Geometry.brass)
-                    emit(trace, lifetime: 0.11)
-                    let flash = Geometry.sphere(0.082, Geometry.brass, glow: true)
-                    flash.simdPosition = from + (to - from) * 0.012
-                    emit(flash, lifetime: 0.075)
-                    if hit {
-                        let impact = Geometry.sphere(0.105, Geometry.brass, glow: true)
-                        impact.simdPosition = to
-                        emit(impact, lifetime: 0.14)
-                    }
-                }
-            case .reload:
-                break
+            case let .shot(shot):
+                let localFPS = firstPerson && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
+                let weapon = localFPS ? (viewModel.isHidden ? nil : viewWeapon) : actors[shot.actor].mountedWeapon
+                effects.shot(shot, weapon: weapon?.weapon == shot.weapon ? weapon : nil,
+                             viewer: viewer, firstPerson: localFPS)
             case let .explosion(position):
-                let flash = Geometry.sphere(0.72, Geometry.brass, glow: true)
-                flash.position = SCNVector3(position.x, 0.65, position.y)
-                emit(flash, lifetime: 0.38, expanding: true)
-            case .damage, .pickup:
+                effects.explosion(at: position)
+            case .reload, .damage, .pickup:
                 break
             }
         }
-        update(state, firstPerson: firstPerson, delta: delta)
     }
 
-    private func update(_ state: MatchState, firstPerson: Bool, delta: Float) {
+    private func update(_ state: MatchState, firstPerson: Bool, delta: Float, interpolation: Float) {
         let human = state.actors[0]
         let player = human.alive ? human : state.actors.first { $0.team == 0 && $0.alive } ?? human
         let aiming = player.id == 0 && state.aiming
         let pitch = player.id == 0 ? state.pitch : -0.07
         let frame = cameraRig.update(arena: arena, subject: player, pitch: pitch, aiming: aiming,
                                      preferFirstPerson: firstPerson && human.alive, delta: delta)
+        let renderTime = state.elapsed + interpolation
         landscape.update(around: player.position)
         for actor in state.actors {
             let offset = actor.position - player.position
             let altitude = actor.altitude - player.altitude
             let distance = sqrt(offset.x * offset.x + offset.y * offset.y + altitude * altitude)
-            actors[actor.id].render(actor, time: state.elapsed, delta: delta, pitch: actor.id == 0 ? state.pitch : 0,
+            actors[actor.id].render(actor, time: renderTime, delta: delta, interpolation: interpolation, pitch: actor.id == 0 ? state.pitch : 0,
                                     hideBody: actor.id == player.id && frame.hideFollowedBody, distance: distance)
         }
         let activeDrops = Set(state.drops.map(\.id))
@@ -141,40 +142,31 @@ final class ArenaScene {
             }
         }
 
-        aimDisplay = frame.aimDisplay
+        sight = frame.sight
         camera.simdPosition = frame.position
         camera.simdLook(at: frame.focus)
         camera.camera?.fieldOfView = CGFloat(frame.fieldOfView)
-        renderViewWeapon(player, time: state.elapsed, visible: frame.firstPerson, aiming: aiming)
+        renderViewWeapon(player, time: renderTime, interpolation: interpolation, visible: frame.firstPerson, aiming: aiming)
     }
 
-    private func renderViewWeapon(_ player: Actor, time: Float, visible: Bool, aiming: Bool) {
-        viewModel.isHidden = !visible || (aiming && player.equipped == .sniper)
+    private func renderViewWeapon(_ player: Actor, time: Float, interpolation: Float, visible: Bool, aiming: Bool) {
+        viewModel.isHidden = !visible || (aiming && player.equipped == .sniper && player.reload <= 0)
         guard !viewModel.isHidden else { return }
-        if viewWeapon != player.equipped {
-            viewModel.childNodes.forEach { $0.removeFromParentNode() }
-            let weapon = CharacterModel.weaponNode(player.equipped)
-            weapon.scale = SCNVector3(0.50, 0.50, 0.50)
-            weapon.castsShadow = false
-            viewModel.addChildNode(weapon)
-            viewWeapon = player.equipped
+        if viewWeapon?.weapon != player.equipped {
+            viewWeapon?.root.removeFromParentNode()
+            let newWeapon = WeaponModel(player.equipped, firstPerson: true)
+            newWeapon.root.scale = SCNVector3(0.56, 0.56, 0.56)
+            viewModel.addChildNode(newWeapon.root)
+            viewWeapon = newWeapon
         }
-        let bounce: Float = player.moving ? sin(time * 12) * 0.017 : 0
-        let kick = max(0, 1 - (time - viewKick) * 11)
-        let reload = player.reload > 0 ? sin(player.reload / player.equipped.stats.reload * .pi) : 0
-        viewModel.position = SCNVector3(aiming ? 0.015 : 0.12, -0.17 + bounce - reload * 0.12, -0.31 + kick * 0.08)
-        viewModel.eulerAngles = SCNVector3(kick * 0.23 - reload * 0.56, 0, reload * 0.16)
-    }
-
-    private func emit(_ node: SCNNode, lifetime: TimeInterval, expanding: Bool = false) {
-        effects.removeAll { $0.parent == nil }
-        if effects.count >= 42 { effects.removeFirst().removeFromParentNode() }
-        node.castsShadow = false
-        dynamics.addChildNode(node)
-        effects.append(node)
-        let fade = SCNAction.fadeOut(duration: lifetime)
-        let action = expanding ? SCNAction.group([fade, .scale(to: 4.8, duration: lifetime)]) : fade
-        node.runAction(.sequence([action, .removeFromParentNode()]))
+        let motion = WeaponMotion.sample(player.equipped, reload: max(0, player.reload - interpolation),
+                                         sinceShot: time - viewKick)
+        viewWeapon?.pose(motion)
+        let bounce: Float = player.moving ? sin(time * 11.8) * (aiming ? 0.005 : 0.014) : 0
+        viewModel.position = SCNVector3(aiming ? 0.014 : 0.134,
+                                        (aiming ? -0.105 : -0.185) + bounce - motion.dip * 0.76,
+                                        -0.31 + motion.recoil * 0.079)
+        viewModel.eulerAngles = SCNVector3(motion.recoil * 0.17 + motion.tilt, aiming ? 0 : -0.042, motion.roll)
     }
 
     private func lootNode(_ drop: Drop) -> SCNNode {

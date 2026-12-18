@@ -128,11 +128,7 @@ struct GameRoot: View {
                     }.padding(.vertical, 14)
                 }
             case .inventory:
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 186), spacing: 8)], spacing: 8) {
-                        ForEach(Weapon.allCases) { weapon in WeaponCard(weapon: weapon) }
-                    }.padding(.vertical, 14)
-                }
+                Armory()
             case .settings: Settings(store: store)
             case .result:
                 if let result {
@@ -316,25 +312,31 @@ private struct ChoiceRow: View {
     }
 }
 
-private struct WeaponCard: View {
-    let weapon: Weapon
+private struct Armory: View {
+    @State private var selected: Weapon = .rifle
 
     var body: some View {
-        let stats = weapon.stats
-        VStack(alignment: .leading, spacing: 7) {
-            Text(stats.code).font(VIPTheme.mono(10)).tracking(2).foregroundColor(VIPTheme.gold)
-            Text(stats.name).font(.system(size: 17, weight: .bold)).foregroundColor(VIPTheme.paper)
-            Text("ST \(Int(stats.damage))\(stats.pellets > 1 ? "×\(stats.pellets)" : "")  ·  \(Int(stats.reach)) m")
-                .font(VIPTheme.mono(11)).foregroundColor(VIPTheme.muted)
-            if stats.capacity > 0 {
-                Text("Băng \(stats.capacity)  ·  Dự trữ \(stats.reserve)")
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                WeaponPreview(weapon: selected)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                let stats = selected.stats
+                Text(stats.name).font(.system(size: 19, weight: .bold)).foregroundColor(VIPTheme.paper)
+                Text("ST \(Int(stats.damage))  ·  \(Int(stats.reach)) m  ·  Băng \(stats.capacity)")
                     .font(VIPTheme.mono(10)).foregroundColor(VIPTheme.muted)
             }
+            .frame(maxWidth: 490, maxHeight: .infinity)
+            ScrollView {
+                VStack(spacing: 7) {
+                    ForEach(Weapon.allCases) { weapon in
+                        ChoiceRow(title: weapon.stats.name, detail: weapon.stats.code, icon: "scope",
+                                  selected: selected == weapon) { selected = weapon }
+                    }
+                }
+            }
+            .frame(maxWidth: 330)
         }
-        .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
-        .padding(.horizontal, 12)
-        .background(VIPTheme.panel)
-        .overlay(Rectangle().strokeBorder(VIPTheme.muted.opacity(0.22)))
+        .padding(.vertical, 11)
     }
 }
 
@@ -347,6 +349,14 @@ private struct Settings: View {
                 Toggle("Âm thanh", isOn: $store.preferences.audio)
                 Toggle("Phản hồi rung", isOn: $store.preferences.haptics)
                 Toggle("Hiệu năng 60 FPS", isOn: $store.preferences.highFrameRate)
+                    .disabled(store.preferences.wantsUltra && ArenaQuality.ultraDevice != nil)
+                Toggle("Ultra 4K · 30 FPS", isOn: $store.preferences.wantsUltra)
+                    .disabled(ArenaQuality.ultraDevice == nil)
+                Text(ArenaQuality.ultraDevice == nil
+                     ? "Ultra cần iPhone có GPU A14 trở lên và tối thiểu 4 GB RAM."
+                     : "Ultra dựng hình tối đa 3840 × 2160 theo tỷ lệ màn hình. Game tự hạ độ phân giải khi máy nóng hoặc bật chế độ nguồn điện thấp.")
+                    .font(.system(size: 10))
+                    .foregroundColor(VIPTheme.muted)
                 Toggle("Bắt đầu với góc nhìn FPS", isOn: $store.preferences.firstPerson)
                 HStack {
                     Text("Độ nhạy camera").frame(width: 142, alignment: .leading)

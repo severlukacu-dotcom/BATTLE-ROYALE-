@@ -9,7 +9,7 @@ final class CharacterModel {
     private let chute = SCNNode()
     private let body: MountedHumanoid?
     private var joints: [HumanoidJoint: SCNNode] { body?.joints ?? [:] }
-    private var held = SCNNode()
+    private var held: WeaponModel?
     private var weapon: Weapon?
     private var shotTime: Float = -10
     private var alternate = false
@@ -53,7 +53,7 @@ final class CharacterModel {
         shotTime = time
     }
 
-    func render(_ actor: Actor, time: Float, delta: Float, pitch: Float, hideBody: Bool, distance: Float) {
+    func render(_ actor: Actor, time: Float, delta: Float, interpolation: Float, pitch: Float, hideBody: Bool, distance: Float) {
         root.isHidden = !actor.alive
         if !actor.alive {
             motion = HumanoidMotion()
@@ -68,9 +68,11 @@ final class CharacterModel {
         body?.updateDetail(distance: distance)
 
         if actor.equipped != weapon {
-            held.removeFromParentNode()
-            held = Self.weaponNode(actor.equipped)
-            gear.addChildNode(held)
+            held?.root.removeFromParentNode()
+            let model = WeaponModel(actor.equipped)
+            model.root.simdPosition = SIMD3(0.13, -0.027, -0.13)
+            gear.addChildNode(model.root)
+            held = model
             weapon = actor.equipped
         }
         gear.isHidden = actor.parachute
@@ -90,34 +92,34 @@ final class CharacterModel {
         poseLeg(.thighL, .kneeL, .ankleL, pose: pose.left)
         poseLeg(.thighR, .kneeR, .ankleR, pose: pose.right)
 
-        let recoil = max(0, 1 - (time - shotTime) * 8)
+        let recoil = WeaponMotion.sample(actor.equipped, reload: max(0, actor.reload - interpolation),
+                                         sinceShot: time - shotTime)
+        held?.pose(recoil)
         let stats = actor.equipped.stats
-        let reload = actor.reload > 0 ? sin(min(1, actor.reload / stats.reload) * .pi) : 0
-        let striking = actor.equipped == .melee || actor.equipped == .grenade
-        gear.eulerAngles = SCNVector3(pitch - pose.bodyTilt - pose.chestTilt - reload * 0.52
-                                      + recoil * (striking ? 0.94 : stats.kick * 5.4),
-                                      striking && alternate ? -recoil * 0.31 : 0,
-                                      reload * 0.41 + stride * 0.035)
+        let striking = !actor.equipped.firearm
+        gear.eulerAngles = SCNVector3(pitch - pose.bodyTilt - pose.chestTilt + recoil.tilt
+                                      + recoil.recoil * (striking ? 0.94 : stats.kick * 5.4),
+                                      striking && alternate ? -recoil.recoil * 0.31 : 0,
+                                      recoil.roll + stride * 0.035)
         let mountedHeight: Float = joints[.chest] == nil ? 1.34 : 0.077
-        gear.position.y = mountedHeight + prone * 0.11
-        gear.position.z = breath + prone * 0.061 + recoil * (striking ? -0.10 : stats.kick * 1.5)
+        gear.position.y = mountedHeight + prone * 0.11 - recoil.dip * 0.35
+        gear.position.z = breath + prone * 0.061 + recoil.recoil * (striking ? -0.10 : stats.kick * 1.70)
         let forward = gear.simdConvertVector(SIMD3<Float>(0, 0, -1), to: suit)
         if actor.parachute {
             poseArms(left: SIMD3(-0.32, 1.62, -0.13), right: SIMD3(0.32, 1.62, -0.13),
                      grip: SIMD3(0, 1, -0.27))
-        } else {
-            let oneHanded = striking || actor.equipped == .pistol
-            let right = gear.simdConvertPosition(SIMD3(0.19, -0.17, oneHanded ? -0.29 : -0.18), to: suit)
-            var left = gear.simdConvertPosition(SIMD3(0.05, -0.18, oneHanded ? -0.23 : -0.39), to: suit)
+        } else if let held {
+            let right = held.grip(isSupport: false, motion: recoil, relativeTo: suit)
+            var left = held.grip(isSupport: true, motion: recoil, relativeTo: suit)
             if striking { left = SIMD3(-0.24, 1.09 - 0.20 * pose.crouch, -0.16 + 0.08 * stride) }
-            left.y -= reload * 0.14
-
             let groundHand = suit.simdConvertPosition(SIMD3<Float>(-0.24, 0.145, -0.39 - 0.13 * stride), from: root)
             let support = max(prone * (striking ? 0.93 : 0.20), pose.bracing * 0.78)
             left += (groundHand - left) * support
             poseArms(left: left, right: right, grip: forward, ground: max(prone, pose.bracing))
         }
     }
+
+    var mountedWeapon: WeaponModel? { suit.isHidden || gear.isHidden || root.isHidden ? nil : held }
 
     func display(_ angle: Float) {
         root.eulerAngles.y = angle
@@ -173,38 +175,5 @@ final class CharacterModel {
         let handDirection = parent.simdConvertVector(grip, from: suit)
         hand.simdOrientation = simd_quatf(from: SIMD3(0, -1, 0),
                                          to: (upperRotation * lowerRotation).inverse.act(simd_normalize(handDirection)))
-    }
-
-    static func weaponNode(_ newValue: Weapon) -> SCNNode {
-        let model = SCNNode()
-        let accent = Geometry.brass
-        switch newValue {
-        case .grenade:
-            let orb = Geometry.sphere(0.12, accent, glow: true)
-            orb.position = SCNVector3(0.27, -0.12, -0.46)
-            model.addChildNode(orb)
-        case .melee:
-            let baton = Geometry.box(0.09, 0.10, 0.47, Geometry.mint, at: SCNVector3(0.25, -0.10, -0.46), bevel: 0.026)
-            baton.eulerAngles.x = 0.29
-            model.addChildNode(baton)
-        default:
-            let length: Float
-            switch newValue {
-            case .rifle: length = 0.75
-            case .sniper: length = 1.04
-            case .smg: length = 0.58
-            case .shotgun: length = 0.86
-            default: length = 0.40
-            }
-            model.addChildNode(Geometry.box(0.16, 0.16, length, Geometry.ink, at: SCNVector3(0.18, -0.10, -0.23 - length / 2), bevel: 0.027))
-            model.addChildNode(Geometry.box(0.10, 0.044, length * 0.48, accent, at: SCNVector3(0.18, 0, -0.28 - length / 2), glow: true))
-            if newValue == .sniper {
-                let scope = Geometry.cylinder(0.057, 0.25, Geometry.steel)
-                scope.eulerAngles.x = .pi / 2
-                scope.position = SCNVector3(0.18, 0.10, -0.53)
-                model.addChildNode(scope)
-            }
-        }
-        return model
     }
 }

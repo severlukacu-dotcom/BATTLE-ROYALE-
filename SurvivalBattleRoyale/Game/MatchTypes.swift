@@ -236,14 +236,32 @@ struct Controls {
     var move: Point = .zero
     var look: Point = .zero
     var fire = false
+    var shotCamera: ShotCameraRequest?
 }
 
 enum MatchAction {
     case aim, jump, crouch, prone, reload, swap, interact, heal
 }
 
+enum ShotContact {
+    case air, surface, actor
+}
+
+struct ShotTrace {
+    let end: SIMD3<Float>
+    let contact: ShotContact
+}
+
+struct ShotVisual {
+    let actor: Int
+    let weapon: Weapon
+    let origin: SIMD3<Float>
+    let direction: SIMD3<Float>
+    let traces: [ShotTrace]
+}
+
 enum GameEvent {
-    case shot(actor: Int, weapon: Weapon, from: SIMD3<Float>, to: SIMD3<Float>, hit: Bool)
+    case shot(ShotVisual)
     case reload(Int, Weapon)
     case explosion(Point)
     case damage

@@ -27,7 +27,13 @@ Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, s
 
 **Frostline** có bờ biển, đảo đá, rừng thông và các nhà trạm mái kim loại. **Glass Basin** có vách sa thạch, bụi cây vùng khô, đường sỏi và nhà kho tông nắng ấm. Cây cỏ nhỏ được chia theo ô để chỉ dựng ở gần người xem. Vật liệu, bầu trời và ánh sáng có bảng màu riêng theo từng bản đồ.
 
-Camera TPS tự thu lại gần vật cản và trở về khoảng cách vai khi thoáng. Hướng nhìn bám theo thao tác vuốt và cập nhật ở mỗi khung hình hiển thị. Vòng vàng nhỏ đánh dấu điểm mà đường ngắm chạm bề mặt ở gần khi nó lệch khỏi tâm chính. Camera FPS lấy vị trí mắt từ mô phỏng. Camera nhảy dù nhìn thấp hơn để dễ chọn điểm đáp. Địa hình ngoài rìa, cây cỏ và chi tiết nhà cửa là lớp trình bày dùng cùng tọa độ gameplay và vùng va chạm của các bản trước.
+Camera TPS tự thu lại gần vật cản và trở về khoảng cách vai khi thoáng. Hướng nhìn bám theo thao tác vuốt và cập nhật ở mỗi khung hình hiển thị. Tâm ngắm cố định giữa màn hình, đạn hội tụ về điểm camera đang ngắm. Tâm chuyển vàng khi vật cản gần che đường bắn từ nhân vật. Camera FPS lấy vị trí mắt từ mô phỏng. Camera nhảy dù nhìn thấp hơn để dễ chọn điểm đáp. Địa hình ngoài rìa, cây cỏ và chi tiết nhà cửa là lớp trình bày dùng cùng tọa độ gameplay và vùng va chạm của các bản trước.
+
+## Súng 3D và Ultra 4K trong bản 1.4
+
+Kho đồ có mô hình 3D xoay được cho cả bảy trang bị. Cùng một mẫu được dùng trong TPS và FPS. Súng có vật liệu riêng, chuyển động giật, các pha hạ súng, rút và gắn băng đạn khi phù hợp. Khi bắn có chớp đầu nòng, khói, vệt đạn ngắn, vỏ đạn và hiệu ứng va chạm. Hiệu ứng gần và xa có mức chi tiết khác nhau để hạn chế tải cho iPhone.
+
+Trong **Cài đặt**, bật **Ultra 4K · 30 FPS** trên thiết bị hỗ trợ để tạo khung dựng hình Metal tối đa 3840 × 2160. iPhone màn hình rộng dùng 3840 pixel ngang, với chiều cao theo tỷ lệ màn hình. SceneKit dựng 3D vào drawable Metal này, sau đó iOS hiển thị ở độ phân giải vật lý của màn hình. HUD vẫn dùng độ phân giải giao diện iPhone. Chế độ mặc định dùng độ phân giải gốc. Ultra tự chuyển về chế độ gốc khi máy quá nóng hoặc bật chế độ nguồn điện thấp. 30 FPS là mục tiêu, hiệu năng cần đo trên máy thật.
 
 ## Đưa source lên GitHub
 

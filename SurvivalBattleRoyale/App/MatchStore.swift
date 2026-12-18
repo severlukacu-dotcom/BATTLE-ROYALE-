@@ -7,6 +7,14 @@ struct Preferences: Codable, Equatable {
     var highFrameRate = false
     var firstPerson = false
     var sensitivity: Float = 1
+    private var ultraResolution: Bool? = nil
+
+    init() {}
+
+    var wantsUltra: Bool {
+        get { ultraResolution ?? false }
+        set { ultraResolution = newValue }
+    }
 }
 
 final class MatchStore: ObservableObject {
