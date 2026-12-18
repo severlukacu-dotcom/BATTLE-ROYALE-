@@ -150,6 +150,7 @@ struct Actor: Codable, Identifiable {
     var botThink: Float = 0
 
     var alive: Bool { health > 0 }
+    var grounded: Bool { !parachute && verticalSpeed == 0 }
     var equipped: Weapon { slots[selected].weapon }
     var eye: Float { altitude + stance.height * 0.84 }
 }

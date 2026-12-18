@@ -14,8 +14,8 @@ struct MatchHUD: View {
             ZStack {
                 ArenaView(session: session).ignoresSafeArea()
                 TouchPad(kind: .look, session: session).ignoresSafeArea()
-                crosshair
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                BattleReticle(overlay: session.aimOverlay, aiming: state.aiming,
+                              scoped: slot.weapon == .sniper)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                 topHUD(compact: compact)
@@ -46,21 +46,6 @@ struct MatchHUD: View {
             }
         }
         .foregroundColor(VIPTheme.paper)
-    }
-
-    private var crosshair: some View {
-        ZStack {
-            if state.aiming {
-                Circle().strokeBorder(VIPTheme.mint.opacity(0.56), lineWidth: 1)
-                    .frame(width: slot.weapon == .sniper ? 54 : 29, height: slot.weapon == .sniper ? 54 : 29)
-            }
-            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: -10)
-            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: 10)
-            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: -10)
-            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: 10)
-            Circle().fill(VIPTheme.mint).frame(width: 3, height: 3)
-        }
-        .shadow(color: .black.opacity(0.8), radius: 1)
     }
 
     private func topHUD(compact: Bool) -> some View {
@@ -226,6 +211,48 @@ struct MatchHUD: View {
             .overlay(Rectangle().strokeBorder(VIPTheme.muted.opacity(0.48)))
         }
     }
+}
+
+private struct BattleReticle: View {
+    @ObservedObject var overlay: MatchAimOverlay
+    let aiming: Bool
+    let scoped: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                crosshair.position(point(overlay.display.guide, in: proxy.size))
+                if let blocked = overlay.display.blocked {
+                    Circle().strokeBorder(VIPTheme.gold, lineWidth: 1.4)
+                        .frame(width: 6, height: 6)
+                        .shadow(color: .black.opacity(0.7), radius: 1)
+                        .position(point(blocked, in: proxy.size))
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func point(_ offset: Point, in size: CGSize) -> CGPoint {
+        CGPoint(x: size.width / 2 + CGFloat(offset.x) * size.height,
+                y: size.height / 2 + CGFloat(offset.y) * size.height)
+    }
+
+    private var crosshair: some View {
+        ZStack {
+            if aiming {
+                Circle().strokeBorder(VIPTheme.mint.opacity(0.56), lineWidth: 1)
+                    .frame(width: scoped ? 54 : 29, height: scoped ? 54 : 29)
+            }
+            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: -10)
+            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 10, height: 1).offset(x: 10)
+            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: -10)
+            Rectangle().fill(Color.white.opacity(0.9)).frame(width: 1, height: 10).offset(y: 10)
+            Circle().fill(VIPTheme.mint).frame(width: 3, height: 3)
+        }
+        .shadow(color: .black.opacity(0.8), radius: 1)
+    }
+
 }
 
 private struct HUDButton: View {

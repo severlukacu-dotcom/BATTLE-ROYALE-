@@ -15,8 +15,8 @@ Game sinh tồn 3D offline dành cho iPhone chạy iOS 15.0 trở lên. Dự án
 Tại sảnh, chọn nhân vật Atlas, Ember hoặc Ion. Vuốt mô hình 3D trong màn chọn nhân vật để xem từ các góc khác nhau. Chọn bản đồ **Frostline** hoặc **Glass Basin**, và một trong ba cấp độ AI. Bot tìm trang bị, giao chiến với nhau, tìm vật cản khi yếu máu và chạy vào vòng bo. Vòng bo thu hẹp theo giai đoạn và gây sát thương ngoài vùng an toàn.
 
 - Dùng joystick trái để di chuyển. Vuốt sân trống để xoay camera. Có thể di chuyển, xoay và bắn cùng lúc bằng nhiều ngón.
-- Bấm nút nhảy khi đang treo dù để lao xuống nhanh. Sau khi đáp, nút này dùng để nhảy. Nút tư thế cho phép ngồi, nằm hoặc trở lại tư thế đứng.
-- Giữ nút bắn. Dùng **Ngắm** để thu hẹp FOV và giảm độ tản của vũ khí. Nút **TPS/FPS** đổi góc nhìn.
+- Bấm **Lao xuống** khi đang treo dù. Trên mặt đất, dùng **Ngồi**, **Nằm** hoặc **Nhảy**. Bấm lại nút tư thế để đứng. Nhân vật khuỵu gối khi ngồi, chống tay khi xuống nằm, co gối giữa cú nhảy và chùng chân khi tiếp đất.
+- Giữ nút bắn và kéo chính ngón đó xuống để ghìm tâm. Kéo ngang để xoay hướng trong lúc bắn. Bạn có thể đồng thời dùng joystick bằng ngón khác. Dùng **Ngắm** để thu hẹp FOV. Nút **TPS/FPS** đổi góc nhìn.
 - Bấm tên món đồ khi ở gần để nhặt. Đổi giữa gậy cận chiến và tối đa hai món trang bị. Bấm **Nạp đạn** để nạp băng đạn hoặc quả cầu Nova kế tiếp.
 - Bấm **Hồi** khi có túi hồi phục. Thanh trắng là máu, thanh xanh là giáp. Bản đồ mini hiển thị hướng người chơi, đồng đội và vòng bo.
 - Game tự tạm dừng và lưu khi iOS đưa ứng dụng ra nền. **Lưu và về trang chính** cho phép thoát giữa trận. **Tiếp tục trận** khôi phục vị trí, bot, trang bị và vòng bo. Game cũng lưu mỗi 5 giây và giữ lịch sử 30 trận trên thiết bị.
@@ -27,7 +27,7 @@ Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, s
 
 **Frostline** có bờ biển, đảo đá, rừng thông và các nhà trạm mái kim loại. **Glass Basin** có vách sa thạch, bụi cây vùng khô, đường sỏi và nhà kho tông nắng ấm. Cây cỏ nhỏ được chia theo ô để chỉ dựng ở gần người xem. Vật liệu, bầu trời và ánh sáng có bảng màu riêng theo từng bản đồ.
 
-Camera TPS tự thu lại gần vật cản và trở về khoảng cách vai khi đường nhìn thoáng. Tâm ngắm hội tụ theo bề mặt trên đường bắn, còn camera FPS lấy vị trí mắt từ mô phỏng. Camera nhảy dù nhìn thấp hơn để dễ chọn điểm đáp. Địa hình ngoài rìa, cây cỏ và chi tiết nhà cửa là lớp trình bày dùng cùng tọa độ gameplay và vùng va chạm của các bản trước.
+Camera TPS tự thu lại gần vật cản và trở về khoảng cách vai khi thoáng. Hướng nhìn bám theo thao tác vuốt và cập nhật ở mỗi khung hình hiển thị. Vòng vàng nhỏ đánh dấu điểm mà đường ngắm chạm bề mặt ở gần khi nó lệch khỏi tâm chính. Camera FPS lấy vị trí mắt từ mô phỏng. Camera nhảy dù nhìn thấp hơn để dễ chọn điểm đáp. Địa hình ngoài rìa, cây cỏ và chi tiết nhà cửa là lớp trình bày dùng cùng tọa độ gameplay và vùng va chạm của các bản trước.
 
 ## Đưa source lên GitHub
 
@@ -114,4 +114,4 @@ Các nhân vật dùng mô hình người 3D có 17 khớp, trang phục nhiều
 
 ## Trạng thái xác minh của bản bàn giao
 
-Workflow GitHub Actions kiểm tra mô phỏng, build iOS và kiểm tra camera, lưới bản đồ và lưới nhân vật trước khi upload IPA. Kiểm tra thao tác cảm ứng, hoạt ảnh trong trận, hiệu năng và cài đặt bằng chứng chỉ thật trên iPhone vẫn cần thiết bị.
+Workflow GitHub Actions kiểm tra mô phỏng, build iOS và kiểm tra camera, ghìm tâm, các pha chuyển tư thế, lưới bản đồ và lưới nhân vật trước khi upload IPA. Kiểm tra thao tác cảm ứng, hoạt ảnh trong trận, hiệu năng và cài đặt bằng chứng chỉ thật trên iPhone vẫn cần thiết bị.

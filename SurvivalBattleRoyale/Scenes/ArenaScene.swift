@@ -4,6 +4,7 @@ import UIKit
 final class ArenaScene {
     let scene = SCNScene()
     let camera = SCNNode()
+    private(set) var aimDisplay = AimDisplay()
     private let arena: Arena
     private let landscape: ArenaLandscape
     private var cameraRig = MatchCamera()
@@ -26,6 +27,7 @@ final class ArenaScene {
         lens.zNear = 0.065
         lens.zFar = 185
         lens.fieldOfView = 64
+        lens.projectionDirection = .vertical
         camera.camera = lens
         camera.addChildNode(viewModel)
         scene.rootNode.addChildNode(camera)
@@ -96,7 +98,7 @@ final class ArenaScene {
             let offset = actor.position - player.position
             let altitude = actor.altitude - player.altitude
             let distance = sqrt(offset.x * offset.x + offset.y * offset.y + altitude * altitude)
-            actors[actor.id].render(actor, time: state.elapsed, pitch: actor.id == 0 ? state.pitch : 0,
+            actors[actor.id].render(actor, time: state.elapsed, delta: delta, pitch: actor.id == 0 ? state.pitch : 0,
                                     hideBody: actor.id == player.id && frame.hideFollowedBody, distance: distance)
         }
         let activeDrops = Set(state.drops.map(\.id))
@@ -139,6 +141,7 @@ final class ArenaScene {
             }
         }
 
+        aimDisplay = frame.aimDisplay
         camera.simdPosition = frame.position
         camera.simdLook(at: frame.focus)
         camera.camera?.fieldOfView = CGFloat(frame.fieldOfView)

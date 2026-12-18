@@ -7,6 +7,7 @@ struct SimulationSmoke {
         try combatAndZone()
         modes()
         cameraAndLandscape()
+        fireDragAndPosture()
         print("Simulation smoke tests passed.")
     }
 
@@ -123,6 +124,8 @@ struct SimulationSmoke {
             let wall = house.position.y - house.halfSize.y
             let near = Point(house.position.x, wall - 0.48)
             var player = Actor(id: 0, team: 0, outfit: .atlas, position: near, spawn: near)
+            player.slots.append(.init(.rifle))
+            player.selected = 1
             var camera = MatchCamera()
             let close = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
                                       preferFirstPerson: false, delta: 0)
@@ -147,7 +150,20 @@ struct SimulationSmoke {
             player.yaw = .pi
             let tps = camera.update(arena: arena, subject: player, pitch: 0, aiming: true,
                                     preferFirstPerson: false, delta: 0)
-            require(abs(tps.focus.z - wall) < 0.01, "TPS crosshair did not converge on the nearby wall.")
+            let direction = tps.focus - tps.position
+            require(abs(direction.x) < 0.001 && abs(direction.y) < 0.001 && direction.z > 31.9,
+                    "A nearby wall changed the TPS camera's look direction.")
+            require(tps.aimDisplay.blocked != nil, "The reticle did not mark the nearby surface.")
+
+            player.position.y = wall - 3
+            player.yaw = 2.48
+            let turned = camera.update(arena: arena, subject: player, pitch: -0.30, aiming: false,
+                                       preferFirstPerson: false, delta: 1.0 / 60)
+            let heading = facing(player.yaw)
+            let actual = (turned.focus - turned.position) / 32
+            require(abs(actual.x - heading.x * cos(0.30)) < 0.001 &&
+                    abs(actual.z - heading.y * cos(0.30)) < 0.001 && abs(actual.y + sin(0.30)) < 0.001,
+                    "A fast turn, or an obstruction behind the player, disturbed the TPS pan.")
 
             player.parachute = true
             player.altitude = 32
@@ -155,6 +171,80 @@ struct SimulationSmoke {
                                        preferFirstPerson: true, delta: 1.0 / 30)
             require(!canopy.firstPerson && canopy.focus.y < player.eye, "Parachute camera did not look toward the ground.")
         }
+    }
+
+    static func fireDragAndPosture() {
+        var input = TouchInput()
+        input.movement = Point(0, -1)
+        input.fire(true)
+        input.drag(Point(4, 10), sensitivity: 1, aiming: false, onFireButton: true)
+
+        let simulation = Simulation(config: .init(mode: .training), seed: 48)
+        let initial = simulation.state.pitch
+        let initialTime = simulation.state.elapsed
+        simulation.applyLook(input.takeLook())
+        require(simulation.state.pitch < initial && simulation.player.yaw > 0,
+                "Dragging the held fire button did not lower and turn the aim.")
+        require(simulation.state.elapsed == initialTime && input.takeLook() == .zero,
+                "Look input advanced physics or was consumed twice.")
+        let heldControls = input.takeControls()
+        require(heldControls.fire && heldControls.move == Point(0, -1), "Fire drag interrupted fire or the joystick.")
+        let ammo = simulation.player.slots[simulation.player.selected].ammo
+        simulation.update(1.0 / 30, controls: heldControls)
+        require(simulation.player.slots[simulation.player.selected].ammo == ammo - 1 && simulation.state.pitch < initial,
+                "A downward drag could not compensate for a rifle shot's recoil.")
+        require(input.takeControls().fire, "Holding the button stopped automatic fire.")
+        input.fire(false)
+        require(!input.takeControls().fire, "Fire did not stop when the touch ended.")
+        input.fire(true)
+        input.fire(false)
+        require(input.takeControls().fire && !input.takeControls().fire, "A short tap should fire exactly once.")
+
+        advance(simulation, frames: 1)
+        var motion = HumanoidMotion()
+        let timestep: Float = 1.0 / 30
+        let standing = motion.sample(simulation.player, delta: timestep)
+        simulation.perform(.crouch)
+        var crouched = standing
+        for _ in 0..<15 { crouched = motion.sample(simulation.player, delta: timestep) }
+        require(crouched.crouch == 1 && crouched.hipsHeight < standing.hipsHeight - 0.20,
+                "Crouch did not bend the legs and lower the pelvis.")
+        require(abs(crouched.left.thigh + crouched.left.knee + crouched.left.ankle) < 0.001,
+                "The planted boot tilted off the floor during crouch.")
+
+        simulation.perform(.prone)
+        var prone = crouched
+        var usedHandSupport = false
+        for _ in 0..<15 {
+            prone = motion.sample(simulation.player, delta: timestep)
+            usedHandSupport = usedHandSupport || prone.bracing > 0.40
+        }
+        require(prone.prone == 1 && prone.hipsHeight < 0.25 && prone.bodyTilt < -1.40 && usedHandSupport,
+                "Prone did not lower through a braced transition.")
+
+        simulation.perform(.prone)
+        for _ in 0..<15 { _ = motion.sample(simulation.player, delta: timestep) }
+        simulation.perform(.jump)
+        let launched = motion.sample(simulation.player, delta: timestep)
+        simulation.perform(.prone)
+        require(simulation.player.stance == .standing, "The player entered prone during takeoff.")
+        var apex = launched
+        for _ in 0..<8 {
+            advance(simulation, frames: 1)
+            apex = motion.sample(simulation.player, delta: timestep)
+        }
+        require(simulation.player.altitude > 0.50 && apex.left.knee < launched.left.knee - 0.40,
+                "Jump did not tuck its knees near the apex.")
+        var landing = apex
+        for _ in 0..<14 {
+            advance(simulation, frames: 1)
+            landing = motion.sample(simulation.player, delta: timestep)
+        }
+        require(simulation.player.grounded && landing.hipsHeight < standing.hipsHeight - 0.060,
+                "The landing pose did not absorb contact through the knees.")
+        for _ in 0..<12 { landing = motion.sample(simulation.player, delta: timestep) }
+        require(abs(landing.hipsHeight - standing.hipsHeight) < 0.006,
+                "The landing pose did not return to standing.")
     }
 
     static func modes() {

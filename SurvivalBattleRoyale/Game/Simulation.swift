@@ -141,12 +141,15 @@ final class Simulation {
         switch action {
         case .aim: state.aiming.toggle()
         case .jump:
-            if player.altitude == 0 && player.stance != .prone {
-                state.actors[0].stance = .standing
-                state.actors[0].verticalSpeed = 5.3
-            }
-        case .crouch: state.actors[0].stance = player.stance == .crouching ? .standing : .crouching
-        case .prone: state.actors[0].stance = player.stance == .prone ? .standing : .prone
+            guard player.grounded, player.stance != .prone else { return }
+            state.actors[0].stance = .standing
+            state.actors[0].verticalSpeed = 5.3
+        case .crouch:
+            guard player.grounded else { return }
+            state.actors[0].stance = player.stance == .crouching ? .standing : .crouching
+        case .prone:
+            guard player.grounded else { return }
+            state.actors[0].stance = player.stance == .prone ? .standing : .prone
         case .reload: startReload(0)
         case .swap:
             state.actors[0].selected = (player.selected + 1) % player.slots.count
@@ -162,10 +165,15 @@ final class Simulation {
         }
     }
 
+    func applyLook(_ change: Point) {
+        guard change != .zero, player.alive, state.outcome == nil else { return }
+        state.actors[0].yaw = (player.yaw + change.x).truncatingRemainder(dividingBy: .pi * 2)
+        state.pitch = bounded(state.pitch + change.y, -0.85, 0.62)
+    }
+
     private func updatePlayer(_ delta: Float, _ controls: Controls) {
+        applyLook(controls.look)
         var actor = player
-        actor.yaw = (actor.yaw + controls.look.x).truncatingRemainder(dividingBy: .pi * 2)
-        state.pitch = bounded(state.pitch + controls.look.y, -0.85, 0.62)
         let forward = facing(actor.yaw)
         let right = Point(-forward.y, forward.x)
         let movement = right * controls.move.x - forward * controls.move.y

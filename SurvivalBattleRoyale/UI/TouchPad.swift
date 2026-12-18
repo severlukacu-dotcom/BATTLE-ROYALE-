@@ -33,7 +33,10 @@ struct TouchPad: UIViewRepresentable {
             backgroundColor = .clear
             isAccessibilityElement = kind != .look
             accessibilityLabel = kind == .fire ? "Bắn" : kind == .joystick ? "Cần di chuyển" : nil
-            if kind == .fire { accessibilityTraits = [.button] }
+            if kind == .fire {
+                accessibilityTraits = [.button]
+                accessibilityHint = "Giữ để bắn, kéo để chỉnh tâm"
+            }
             if kind == .joystick {
                 rim.backgroundColor = UIColor(hex: 0x101d26).withAlphaComponent(0.63).cgColor
                 rim.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
@@ -65,7 +68,7 @@ struct TouchPad: UIViewRepresentable {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             guard tracked == nil, let touch = touches.first else { return }
             tracked = touch
-            previous = touch.location(in: self)
+            previous = touch.location(in: kind == .joystick ? self : nil)
             switch kind {
             case .joystick: move(to: previous)
             case .look: break
@@ -75,18 +78,25 @@ struct TouchPad: UIViewRepresentable {
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
             guard let tracked, touches.contains(tracked) else { return }
-            let current = tracked.location(in: self)
-            switch kind {
-            case .joystick: move(to: current)
-            case .look:
-                session?.look(delta: CGPoint(x: current.x - previous.x, y: current.y - previous.y))
-            case .fire: break
-            }
-            previous = current
+            move(tracked)
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            if let tracked, touches.contains(tracked) { clear() }
+            guard let tracked, touches.contains(tracked) else { return }
+            if kind != .joystick { move(tracked) }
+            clear()
+        }
+
+        private func move(_ touch: UITouch) {
+            // Use window coordinates for swipes, even if the HUD moves underneath the finger.
+            let current = touch.location(in: kind == .joystick ? self : nil)
+            if kind == .joystick {
+                move(to: current)
+            } else {
+                session?.look(delta: CGPoint(x: current.x - previous.x, y: current.y - previous.y),
+                              onFireButton: kind == .fire)
+            }
+            previous = current
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
