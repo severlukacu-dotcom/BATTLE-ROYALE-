@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 struct UltraFrameBudget {
     private static let widths = [3840, 3456, 3072, 2688, 2304, 1920]
