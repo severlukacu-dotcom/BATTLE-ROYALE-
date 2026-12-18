@@ -1,0 +1,14 @@
+.DS_Store
+DerivedData/
+build/
+dist/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.xcresult
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
+.env

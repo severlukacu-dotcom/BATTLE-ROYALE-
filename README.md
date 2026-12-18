@@ -1,0 +1,111 @@
+# SURVIVAL BATTLE ROYALE VIP
+
+Game sinh tồn 3D offline dành cho iPhone chạy iOS 15.0 trở lên. Dự án dùng SwiftUI cho menu và HUD, SceneKit cho cảnh 3D, AVFoundation cho âm thanh và mô phỏng Swift độc lập với bộ dựng hình. Nhân vật, bản đồ, nhận diện, âm thanh và key art được tạo cho dự án này.
+
+## Chơi
+
+| Chế độ | Luật chơi |
+| --- | --- |
+| Solo Battle Royale | Nhảy dù, thu thập trang bị và sống sót trước 15 bot. |
+| Duo | Ghép với một đồng đội AI. Đội còn người sống cuối cùng thắng. |
+| Squad | Ghép với ba đồng đội AI. Đội còn người sống cuối cùng thắng. |
+| Team Deathmatch | 4 đấu 4, có hồi sinh. Trận kết thúc khi chạm 20 điểm hoặc hết 5 phút. |
+| Training Mode | Thử trang bị và kết thúc bài tập sau khi hạ 12 mục tiêu di động. |
+
+Tại sảnh, chọn nhân vật, bản đồ **Frostline** hoặc **Glass Basin**, và một trong ba cấp độ AI. Bot tìm trang bị, giao chiến với nhau, tìm vật cản khi yếu máu và chạy vào vòng bo. Vòng bo thu hẹp theo giai đoạn và gây sát thương ngoài vùng an toàn.
+
+- Dùng joystick trái để di chuyển. Vuốt sân trống để xoay camera. Có thể di chuyển, xoay và bắn cùng lúc bằng nhiều ngón.
+- Bấm nút nhảy khi đang treo dù để lao xuống nhanh. Sau khi đáp, nút này dùng để nhảy. Nút tư thế cho phép ngồi, nằm hoặc trở lại tư thế đứng.
+- Giữ nút bắn. Dùng **Ngắm** để thu hẹp FOV và giảm độ tản của vũ khí. Nút **TPS/FPS** đổi góc nhìn.
+- Bấm tên món đồ khi ở gần để nhặt. Đổi giữa gậy cận chiến và tối đa hai món trang bị. Bấm **Nạp đạn** để nạp băng đạn hoặc quả cầu Nova kế tiếp.
+- Bấm **Hồi** khi có túi hồi phục. Thanh trắng là máu, thanh xanh là giáp. Bản đồ mini hiển thị hướng người chơi, đồng đội và vòng bo.
+- Game tự tạm dừng và lưu khi iOS đưa ứng dụng ra nền. **Lưu và về trang chính** cho phép thoát giữa trận. **Tiếp tục trận** khôi phục vị trí, bot, trang bị và vòng bo. Game cũng lưu mỗi 5 giây và giữ lịch sử 30 trận trên thiết bị.
+
+Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, sniper, SMG, shotgun, pistol, Nova Orb và Arc Baton có thông số, mô hình, chuyển động và âm thanh riêng. Mặc định game chạy ở mục tiêu 30 FPS. Có thể chọn mục tiêu 60 FPS trong Cài đặt. Hiệu năng thực tế phụ thuộc thiết bị.
+
+## Đưa source lên GitHub
+
+1. Giải nén ZIP và mở thư mục **SurvivalBattleRoyale**, nơi chứa project Xcode, README và thư mục ẩn `.github`.
+2. Tạo repository GitHub trống. Có thể chọn riêng tư. Giữ `.github/workflows/build-ipa.yml` ở gốc repository để GitHub nhận workflow.
+3. Mở Terminal, Git Bash hoặc PowerShell trong thư mục source. Thay `OWNER/REPO` bằng repository của bạn, rồi chạy.
+
+   ```sh
+   git init -b main
+   git add .
+   git commit -m "Add Survival Battle Royale VIP"
+   git remote add origin https://github.com/OWNER/REPO.git
+   git push -u origin main
+   ```
+
+Có thể dùng **GitHub Desktop → Add local repository → Publish repository**. Luồng build dùng macOS runner của GitHub. Máy tải source lên có thể chạy Windows hoặc Linux.
+
+## Chạy GitHub Actions và tải IPA
+
+1. Mở repository và chọn **Actions → Build iPhone IPA**. Workflow tự chạy khi push hoặc mở pull request vào `main`. Các lần chạy này xuất bản unsigned.
+2. Để chạy thủ công, chọn **Run workflow**, chọn nhánh `main` và chế độ `unsigned`, `auto` hoặc `signed`, rồi xác nhận **Run workflow**.
+3. Mở lần chạy hoàn tất. Trong **Artifacts**, tải **Survival-BattleRoyale-VIP-unsigned** hoặc **Survival-BattleRoyale-VIP-signed**. Giải nén ZIP artifact để lấy **Survival-BattleRoyale-VIP.ipa**. Giữ nguyên file IPA.
+4. Nếu lần chạy lỗi, xem bước bị lỗi trong job **Release for iOS Device** hoặc tải artifact **ios-build-logs** nếu có. Artifacts được giữ 14 ngày. Tài khoản tải cần quyền đọc repository.
+
+Workflow ưu tiên Xcode 16.4 trên `macos-15` và dùng Xcode mặc định của runner nếu phiên bản đó từ 16 trở lên. Nó chạy kiểm thử mô phỏng, build `Release` cho `generic/platform=iOS` và đóng gói `Payload/SurvivalBattleRoyale.app`. Bước xác minh kiểm tra ZIP, tài nguyên, cấu hình iPhoneOS, deployment target 15.0, Mach-O arm64 và chữ ký trong nhánh signed. SHA-256 của IPA nằm trong log đóng gói.
+
+## Ký IPA và cài lên iPhone
+
+### A. Unsigned IPA
+
+Chọn `unsigned`. Workflow tắt code signing bằng `CODE_SIGNING_ALLOWED=NO`. Nhánh này chạy được khi không có chứng chỉ, profile hoặc tài khoản Apple Developer trả phí. IPA unsigned dùng để kiểm tra hoặc ký lại bằng công cụ hợp lệ với chứng chỉ và provisioning profile của bạn. iPhone thông thường chỉ cài được khi IPA đã có chữ ký và profile hợp lệ.
+
+### B. Ký bằng certificate và profile
+
+Chuẩn bị một chứng chỉ có private key trong file `.p12` có mật khẩu. Dùng provisioning profile Development hoặc Ad Hoc chứa UDID iPhone đích. Tổ chức đủ điều kiện có thể dùng profile In-House theo quyền phân phối của mình. Profile App Store dành cho phân phối qua Apple và không dùng cho luồng cài trực tiếp này.
+
+1. Mở **Settings → Secrets and variables → Actions → Secrets** trong repository và tạo ba secret.
+
+   | Secret | Giá trị |
+   | --- | --- |
+   | `IOS_CERTIFICATE_BASE64` | Toàn bộ file `.p12` mã hóa Base64 thành một dòng |
+   | `IOS_CERTIFICATE_PASSWORD` | Mật khẩu file `.p12` |
+   | `IOS_PROVISIONING_PROFILE_BASE64` | Toàn bộ file `.mobileprovision` mã hóa Base64 thành một dòng |
+
+   Có thể dùng Python để mã hóa trên máy của bạn. Dán kết quả trực tiếp vào GitHub Secrets và giữ file gốc, mật khẩu cùng Base64 ngoài repository.
+
+   ```sh
+   python -c "import base64,pathlib,sys; print(base64.b64encode(pathlib.Path(sys.argv[1]).read_bytes()).decode())" path/to/file.p12
+   python -c "import base64,pathlib,sys; print(base64.b64encode(pathlib.Path(sys.argv[1]).read_bytes()).decode())" path/to/device.mobileprovision
+   ```
+
+2. Với profile wildcard, tạo repository variable `IOS_BUNDLE_ID` trong mục **Variables**, ví dụ `com.example.survivalvip`. Bundle ID phải thuộc mẫu của profile. Với profile chỉ định ID, workflow tự lấy ID đó nếu variable được để trống.
+3. Chạy thủ công với `signed` để yêu cầu ký. `auto` ký khi đủ ba secret, hoặc xuất IPA unsigned khi thiếu cấu hình. Khi đã đủ secret nhưng chứng chỉ hoặc profile không hợp lệ, job báo lỗi.
+4. Tải IPA từ artifact **-signed**. Kiểm tra iPhone chạy iOS 15 trở lên và có UDID thuộc profile khi ký bằng Development hoặc Ad Hoc.
+5. Với **Apple Configurator**, kết nối iPhone bằng USB, mở khóa, chọn **Tin cậy** và kéo IPA đã ký vào thiết bị trong Configurator. Trên Windows, dùng công cụ quản lý iPhone hỗ trợ cài IPA đã ký theo Development hoặc Ad Hoc. Thiết bị do tổ chức quản lý có thể nhận ứng dụng qua MDM của tổ chức. Với bản ký Development trên iOS 16 trở lên, bật **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển** nếu iOS yêu cầu.
+6. Nếu iOS báo lỗi xác minh, kiểm tra UDID, loại profile, hạn chứng chỉ và việc IPA đến từ artifact **-signed**.
+
+Workflow tạo keychain tạm, kiểm tra chứng chỉ có trong profile và xóa keychain cùng profile khỏi runner sau khi chạy. File chứng chỉ và private key nằm ngoài source.
+
+## Cấu trúc và phát triển
+
+```text
+SurvivalBattleRoyale.xcodeproj/       Project Xcode và shared scheme
+SurvivalBattleRoyale/
+  App/                              Vòng đời, cấu hình và dữ liệu lưu
+  Game/                             Mô phỏng, input và đồng hồ trận
+  Maps/                             Bản đồ, vật cản và va chạm
+  AI/                               Bot đồng đội và đối thủ
+  Weapons/                          Cấu hình bảy loại vũ khí
+  Characters/                       Mô hình và hoạt ảnh
+  Scenes/                           Cảnh SceneKit, ánh sáng và camera
+  UI/                               Menu, HUD, minimap và kết quả
+  Audio/                            Âm thanh và bộ phát
+  Assets.xcassets/                  Key art, biểu tượng và nền khởi động
+  Info.plist                        Cấu hình ứng dụng iPhone
+  PrivacyInfo.xcprivacy             Khai báo UserDefaults cục bộ
+.github/workflows/build-ipa.yml      GitHub Actions
+Scripts/                            Kiểm thử và đóng gói
+```
+
+Mở project Xcode và chạy shared scheme **SurvivalBattleRoyale** trên simulator iPhone bằng Xcode 16.4. Build unsigned cục bộ trên macOS bằng `bash Scripts/build-ipa.sh`. Chạy kiểm thử logic bằng `bash Scripts/smoke-test.sh` trên macOS hoặc Linux có Swift. Kiểm thử chạy mã mô phỏng của trò chơi và xác minh nhảy dù, di chuyển, nhặt đồ, bắn, nạp đạn, hồi phục, lưu và khôi phục, vòng bo, kết quả trận, hồi sinh và bot giao chiến. Trên iPhone nên kiểm tra thao tác đa điểm, hai hướng xoay ngang, pause/resume, âm thanh và 30/60 FPS.
+
+Bản hiện tại dùng hình học thủ tục cho bản đồ và nhân vật. Khi nâng cấp mô hình, vật liệu, hoạt ảnh và âm thanh, giữ `Simulation` làm nguồn dữ liệu gameplay và chạy kiểm thử cho các chế độ hiện có. Nếu đổi định dạng save, thêm bước chuyển đổi dữ liệu từ phiên bản trước. Multiplayer, lobby qua mạng và đồng bộ tài khoản nằm ngoài bản offline này.
+
+## Trạng thái xác minh của bản bàn giao
+
+Lõi mô phỏng đã được biên dịch và kiểm thử bằng Swift trên Linux. Môi trường này không có Xcode và iPhone. Biên dịch iOS, ký bằng chứng chỉ thật, giao diện và hiệu năng trên thiết bị cần được xác minh bằng macOS runner và iPhone.

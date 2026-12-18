@@ -1,0 +1,106 @@
+name: Build iPhone IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      signing:
+        description: "auto: sign when configured · unsigned: build only · signed: require signing"
+        required: true
+        default: auto
+        type: choice
+        options:
+          - auto
+          - unsigned
+          - signed
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release for iOS Device
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      LOG_DIR: ${{ github.workspace }}/build/logs
+      IPA_PATH: ${{ github.workspace }}/dist/Survival-BattleRoyale-VIP.ipa
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOG_DIR"
+          {
+            if [[ -d /Applications/Xcode_16.4.app/Contents/Developer ]]; then
+              sudo xcode-select --switch /Applications/Xcode_16.4.app/Contents/Developer
+            fi
+            xcodebuild -version
+            version="$(xcodebuild -version | head -n 1 | cut -d ' ' -f 2)"
+            if [[ "${version%%.*}" -lt 16 ]]; then
+              echo "Xcode 16 or newer is required." >&2
+              exit 1
+            fi
+            xcrun --sdk iphoneos --show-sdk-version
+          } 2>&1 | tee "$LOG_DIR/xcode.log"
+
+      - name: Smoke test the Swift simulation
+        shell: bash
+        run: |
+          set -o pipefail
+          bash Scripts/smoke-test.sh 2>&1 | tee "$LOG_DIR/simulation.log"
+
+      - name: Configure signing
+        id: signing
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          SIGNING_MODE: ${{ inputs.signing }}
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+        run: |
+          set -o pipefail
+          bash Scripts/configure-signing.sh 2>&1 | tee "$LOG_DIR/signing.log"
+
+      - name: Build and package IPA
+        shell: bash
+        env:
+          SIGNED_BUILD: ${{ steps.signing.outputs.signed }}
+        run: |
+          set -o pipefail
+          bash Scripts/build-ipa.sh 2>&1 | tee "$LOG_DIR/package.log"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Survival-BattleRoyale-VIP${{ steps.signing.outputs.signed == 'true' && '-signed' || '-unsigned' }}
+          path: ${{ env.IPA_PATH }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            build/logs
+            build/Build.xcresult
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove temporary signing files
+        if: always()
+        shell: bash
+        run: bash Scripts/clean-signing.sh
