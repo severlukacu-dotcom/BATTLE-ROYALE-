@@ -89,6 +89,15 @@ private enum WeaponArt {
     private static let recess = finish(0x0b1117, metallic: 0.12, roughness: 0.88)
     private static let glass = finish(0x365a65, metallic: 0.48, roughness: 0.22)
     private static let brass = finish(0xb69964, metallic: 0.66, roughness: 0.49)
+    private static let lensFilm: SCNMaterial = {
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = UIColor(hex: 0x68bfca)
+        material.transparency = 0.065
+        material.writesToDepthBuffer = false
+        material.isDoubleSided = true
+        return material
+    }()
 
     static func compact(_ model: SCNNode) -> SCNNode {
         let shell = SCNNode()
@@ -246,9 +255,63 @@ private enum WeaponArt {
                 magazine.addChildNode(box(0.006, feedHeight * 0.62, 0.018, worn, width * 0.39 * side,
                                           -0.077 - feedHeight * 0.40, -0.122, bevel: 0.002))
             }
-            model.addChildNode(box(width * 0.55, 0.031, 0.054, worn, 0, high + (pistol ? 0.036 : 0.061), -front * 0.92))
+        }
+        if let mount = weapon.optic?.mount {
+            addSight(to: model, mount: mount, rail: pistol ? 0.086 : 0.128, coating: coating)
         }
         return model
+    }
+
+    private static func addSight(to model: SCNNode, mount: WeaponOptic.Mount,
+                                 rail: Float, coating: SCNMaterial) {
+        let r = mount.radius
+        let rim = mount.rim
+        let halfWidth = r * mount.aspect
+        let y = mount.height
+        let z = mount.rearZ - mount.depth / 2
+        let base = y - r - rail
+        model.addChildNode(box(halfWidth * 1.6, base, mount.depth + rim * 2, dark,
+                               0, rail + base / 2, z, bevel: rim * 0.4))
+
+        // Leave the opening physically empty so the live scene is visible at
+        // every FOV. All rings are centered on the same local -Z axis.
+        func housing(_ inset: Float, _ thickness: Float, _ depth: Float, _ material: SCNMaterial, _ centerZ: Float) {
+            let node: SCNNode
+            if mount.aspect == 1 {
+                let ring = SCNTube(innerRadius: CGFloat(r + inset), outerRadius: CGFloat(r + inset + thickness),
+                                   height: CGFloat(depth))
+                ring.radialSegmentCount = 48
+                node = paint(ring, material, 0, y, centerZ)
+                node.eulerAngles.x = .pi / 2
+            } else {
+                func window(_ margin: Float) -> UIBezierPath {
+                    let x = CGFloat(halfWidth + margin)
+                    let h = CGFloat(r + margin)
+                    let bounds = CGRect(x: -x, y: -h, width: x * 2, height: h * 2)
+                    return UIBezierPath(roundedRect: bounds, cornerRadius: h * 0.48)
+                }
+                let frame = window(inset + thickness)
+                frame.append(window(inset).reversing())
+                let shape = SCNShape(path: frame, extrusionDepth: CGFloat(depth))
+                let bounds = shape.boundingBox
+                node = paint(shape, material, 0, y, centerZ - (bounds.min.z + bounds.max.z) / 2)
+            }
+            model.addChildNode(node)
+        }
+
+        housing(0, rim, mount.depth, dark, z)
+        housing(rim * 0.2, rim * 0.6, rim * 0.25, worn, mount.rearZ + rim * 0.12)
+        housing(rim * 0.92, rim * 0.25, mount.depth * 0.26, coating, z - mount.depth * 0.22)
+        let pane = SCNPlane(width: CGFloat(halfWidth * 2), height: CGFloat(r * 2))
+        pane.cornerRadius = CGFloat(mount.aspect == 1 ? r : r * 0.48)
+        model.addChildNode(paint(pane, lensFilm, 0, y, z))
+        for sign: Float in [-1, 1] {
+            let x = sign * (halfWidth + rim)
+            model.addChildNode(box(rim * 1.9, rim * 2.5, mount.depth * 0.81, rubber, x, y, z))
+            model.addChildNode(tube(rim * 0.57, rim * 0.33, alloy, x, y, z + mount.depth * 0.41))
+            model.addChildNode(box(rim * 0.82, rim * 0.19, rim * 0.12, recess,
+                                   x, y, z + mount.depth * 0.41 + rim * 0.17))
+        }
     }
 
     static func glove() -> SCNNode {

@@ -4,13 +4,13 @@ import UIKit
 final class MatchAimOverlay: ObservableObject {
     struct Display: Equatable {
         var blocked = false
-        var scoped = false
+        var optic: WeaponOptic?
     }
 
     @Published private(set) var display = Display()
 
-    func update(blocked: Bool, scoped: Bool) {
-        let next = Display(blocked: blocked, scoped: scoped)
+    func update(blocked: Bool, optic: WeaponOptic?) {
+        let next = Display(blocked: blocked, optic: optic)
         if display != next { display = next }
     }
 }
@@ -55,10 +55,12 @@ final class MatchSession: ObservableObject {
         input.movement = point
     }
 
+    func beginLook() { input.beginLook() }
+
     func look(delta: CGPoint, onFireButton: Bool) {
         guard !paused else { return }
         input.drag(Point(Float(delta.x), Float(delta.y)), sensitivity: preferences.sensitivity,
-                   aiming: simulation.state.aiming, scoped: world.scoped, onFireButton: onFireButton)
+                   aiming: simulation.state.aiming, optic: world.optic, onFireButton: onFireButton)
     }
 
     func firing(_ held: Bool) {
@@ -68,7 +70,7 @@ final class MatchSession: ObservableObject {
 
     func action(_ action: MatchAction) {
         guard !paused else { return }
-        simulation.perform(action)
+        simulation.perform(action, sight: firstPerson ? nil : world.sight)
         publish()
     }
 
@@ -133,12 +135,12 @@ final class MatchSession: ObservableObject {
     private func updateAimIndicator() {
         let player = simulation.player
         guard player.alive, !player.parachute, player.equipped.firearm, let sight = world.sight else {
-            aimOverlay.update(blocked: false, scoped: false)
+            aimOverlay.update(blocked: false, optic: nil)
             return
         }
         let eye = SIMD3(player.position.x, player.eye, player.position.y)
         let blocked = simulation.centeredAim(from: eye, through: sight, weapon: player.equipped).blocked
-        aimOverlay.update(blocked: blocked, scoped: world.scoped)
+        aimOverlay.update(blocked: blocked, optic: world.optic)
     }
 
     private func publish() {

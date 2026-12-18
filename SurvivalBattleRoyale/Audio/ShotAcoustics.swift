@@ -12,7 +12,7 @@ struct ShotAcoustics {
         let radial = magnitude(horizontal)
         let distance = sqrt(radial * radial + offset.y * offset.y)
         guard distance < 119 else { return nil }
-        let forward = facing(listener.yaw)
+        let forward = facing(listener.viewYaw)
         let right = Point(-forward.y, forward.x)
         let side = horizontal.x * right.x + horizontal.y * right.y
         let pan = side / max(1, radial) * 0.83

@@ -2,6 +2,12 @@ import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
+#if canImport(simd)
+import simd
+#endif
+#if canImport(SceneKit)
+import SceneKit
+#endif
 
 @main
 struct SimulationSmoke {
@@ -10,8 +16,9 @@ struct SimulationSmoke {
         try combatAndZone()
         modes()
         cameraAndLandscape()
+        horizonAndOptics()
         fireDragAndPosture()
-        centeredSightAndWeaponMotion()
+        try centeredSightAndWeaponMotion()
         scopeAndAudio()
         adaptiveRendering()
         print("Simulation smoke tests passed.")
@@ -151,13 +158,13 @@ struct SimulationSmoke {
                                     preferFirstPerson: true, delta: 0)
             require(fps.firstPerson && fps.position == SIMD3(player.position.x, player.eye, player.position.y),
                     "FPS camera left the simulation's eye position.")
-            require(fps.focus.x == fps.position.x && fps.focus.y == fps.position.y && fps.focus.z < fps.position.z,
+            require(fps.sight.direction == SIMD3(0, 0, -1),
                     "FPS aim diverged from the simulation ray.")
             player.yaw = .pi
-            let tps = camera.update(arena: arena, subject: player, pitch: 0, aiming: true,
+            let tps = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
                                     preferFirstPerson: false, delta: 0)
-            let direction = tps.focus - tps.position
-            require(abs(direction.x) < 0.001 && abs(direction.y) < 0.001 && direction.z > 31.9,
+            let direction = tps.sight.direction
+            require(!tps.firstPerson && abs(direction.x) < 0.001 && abs(direction.y) < 0.001 && direction.z > 0.999,
                     "A nearby wall changed the TPS camera's look direction.")
             require(tps.sight.position == tps.position && tps.sight.direction.z > 0.999,
                     "The firing sight did not follow the center of the camera.")
@@ -167,7 +174,7 @@ struct SimulationSmoke {
             let turned = camera.update(arena: arena, subject: player, pitch: -0.30, aiming: false,
                                        preferFirstPerson: false, delta: 1.0 / 60)
             let heading = facing(player.yaw)
-            let actual = (turned.focus - turned.position) / 32
+            let actual = turned.sight.direction
             require(abs(actual.x - heading.x * cos(0.30)) < 0.001 &&
                     abs(actual.z - heading.y * cos(0.30)) < 0.001 && abs(actual.y + sin(0.30)) < 0.001,
                     "A fast turn, or an obstruction behind the player, disturbed the TPS pan.")
@@ -176,7 +183,94 @@ struct SimulationSmoke {
             player.altitude = 32
             let canopy = camera.update(arena: arena, subject: player, pitch: 0, aiming: false,
                                        preferFirstPerson: true, delta: 1.0 / 30)
-            require(!canopy.firstPerson && canopy.focus.y < player.eye, "Parachute camera did not look toward the ground.")
+            require(!canopy.firstPerson && canopy.sight.direction.y < 0, "Parachute camera did not look toward the ground.")
+        }
+    }
+
+    static func horizonAndOptics() {
+        let simulation = Simulation(config: .init(mode: .training), seed: 412)
+        var input = TouchInput()
+        input.beginLook()
+        for _ in 0..<480 {
+            input.drag(Point(9, 1), sensitivity: 1, aiming: false, onFireButton: false)
+            input.drag(Point(0, 0.5), sensitivity: 1, aiming: false, onFireButton: false)
+        }
+        let pan = input.takeLook()
+        require(pan.x > 6 * Float.pi && pan.y == 0, "Horizontal panning accumulated vertical drift.")
+        input.drag(Point(2, -5), sensitivity: 1, aiming: false, onFireButton: false)
+        require(input.takeLook().y > 0, "Panning prevented an intentional upward swipe.")
+        input.drag(Point(12, 0), sensitivity: 1, aiming: false, onFireButton: false)
+        input.drag(Point(12, 1), sensitivity: 1, aiming: true, optic: .tube, onFireButton: true)
+        require(input.takeLook().y < 0, "A pan suppressed fine recoil control on the fire button.")
+        input.beginLook()
+        input.drag(Point(0, 0.5), sensitivity: 1, aiming: true, optic: .scope, onFireButton: false)
+        require(input.takeLook().y < 0, "A new gesture inherited the last pan lock.")
+
+        func dot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+            a.x * b.x + a.y * b.y + a.z * b.z
+        }
+        var rig = MatchCamera()
+        var actor = simulation.player
+        #if canImport(SceneKit)
+        let node = SCNNode()
+        node.camera = SCNCamera()
+        #endif
+        let wall = simulation.arena.cover[0]
+        actor.position = wall.position - Point(0, wall.halfSize.y + 0.51)
+        for fps in [false, true] {
+            for weapon in Weapon.allCases {
+                actor.slots[actor.selected] = WeaponSlot(weapon)
+                let eye = SIMD3(actor.position.x, actor.eye, actor.position.y)
+                for turn in 0..<360 {
+                    actor.yaw = Float(turn) * .pi / 30 - 6 * .pi
+                    let pitch: Float = [-0.85, -0.09, 0, 0.62][turn / 90]
+                    let aim = turn >= 120
+                    let frame = rig.update(arena: simulation.arena, subject: actor, pitch: pitch, aiming: aim,
+                                           preferFirstPerson: fps, delta: 1.0 / 60)
+                    let ray = frame.sight.direction
+                    require(frame.right.y == 0 && frame.up.y > 0 &&
+                            abs(dot(frame.up, frame.right)) < 0.00001 && abs(dot(frame.up, ray)) < 0.00001 &&
+                            abs(dot(frame.right, ray)) < 0.00001 && abs(dot(ray, ray) - 1) < 0.00001 &&
+                            abs(ray.y - sin(pitch)) < 0.00001, "A turn rolled or tilted the horizon.")
+                    #if canImport(simd)
+                    let camera = frame.transform
+                    require(camera.columns.0.y == 0 && camera.columns.1.y > 0 &&
+                            abs(simd_determinant(camera) - 1) < 0.00001 &&
+                            camera * SIMD4<Float>(0, 0, -1, 0) == SIMD4(ray, 0),
+                            "SceneKit transform rolled, reflected or diverged from the shot axis.")
+                    #if canImport(SceneKit)
+                    node.simdTransform = camera
+                    require(abs(node.simdWorldRight.y) < 0.00001 && node.simdWorldUp.y > 0 &&
+                            simd_distance(node.simdWorldFront, ray) < 0.00001,
+                            "The SceneKit camera lost its horizon or reticle direction during rotation.")
+                    #endif
+                    #endif
+                    require(frame.optic == (aim ? weapon.optic : nil), "Wrong sight after switching weapons.")
+                    if aim && weapon.firearm {
+                        require(frame.firstPerson && frame.hideFollowedBody && frame.position == eye &&
+                                frame.optic != nil, "Aim did not enter the equipped sight from both camera modes.")
+                    }
+                    if turn == 359, let optic = frame.optic {
+                        require(abs(frame.fieldOfView - optic.fieldOfView) < 0.01, "Sight zoom never settled.")
+                        if let mount = optic.mount {
+                            for kick: Float in [0, 0.5, 1] {
+                                let local = SIMD3(0, mount.height, mount.rearZ)
+                                let rear = local * 0.56 + mount.cameraOffset(scale: 0.56, recoil: kick)
+                                require(rear.x == 0 && abs(rear.y) < 0.00001 && rear.z < -0.065,
+                                        "Recoil moved the 3D opening off axis or through the camera.")
+                            }
+                        }
+                    }
+                }
+                actor.reload = 0.5
+                let reload = rig.update(arena: simulation.arena, subject: actor, pitch: 0, aiming: true,
+                                        preferFirstPerson: fps, delta: 1.0 / 30)
+                require(reload.optic == nil && reload.firstPerson == fps, "Reload left the wrong camera active.")
+                actor.reload = 0
+                let ready = rig.update(arena: simulation.arena, subject: actor, pitch: 0, aiming: true,
+                                       preferFirstPerson: fps, delta: 1.0 / 30)
+                require(ready.optic == weapon.optic, "The selected sight did not return after reloading.")
+            }
         }
     }
 
@@ -254,28 +348,56 @@ struct SimulationSmoke {
                 "The landing pose did not return to standing.")
     }
 
-    static func centeredSightAndWeaponMotion() {
+    static func centeredSightAndWeaponMotion() throws {
         let simulation = Simulation(config: .init(mode: .training), seed: 94)
         simulation.state.actors[0].position = .zero
         simulation.state.actors[0].yaw = 0
         simulation.state.actors[0].slots.append(WeaponSlot(.rifle))
         simulation.state.actors[0].selected = simulation.player.slots.count - 1
-        simulation.state.aiming = true
         simulation.state.pitch = 0
         for index in simulation.state.actors.indices.dropFirst() {
             simulation.state.actors[index].health = 0
         }
         simulation.state.actors[1].health = 100
         simulation.state.actors[1].position = Point(0.48, -5)
-        let rig = MatchCamera()
+        var rig = MatchCamera()
+        let shoulder = rig.update(arena: simulation.arena, subject: simulation.player, pitch: 0, aiming: false,
+                                  preferFirstPerson: false, delta: 0)
+        simulation.perform(.aim, sight: shoulder.sight)
+        let optic = rig.update(arena: simulation.arena, subject: simulation.player, pitch: 0, aiming: true,
+                               preferFirstPerson: false, delta: 1.0 / 60)
+        let point = shoulder.position + shoulder.sight.direction * (shoulder.position.z + 5)
+        let toPoint = point - optic.position
+        require(abs(toPoint.x + toPoint.z * optic.sight.direction.x / -optic.sight.direction.z) < 0.001 &&
+                abs(toPoint.y + toPoint.z * optic.sight.direction.y / -optic.sight.direction.z) < 0.001,
+                "Opening the sight lost the point under the shoulder reticle.")
+        let saved = try JSONEncoder().encode(simulation.state)
+        let resumed = Simulation(snapshot: try JSONDecoder().decode(MatchState.self, from: saved))
+        var resumedRig = MatchCamera()
+        let reopened = resumedRig.update(arena: resumed.arena, subject: resumed.player, pitch: resumed.state.pitch,
+                                         aiming: resumed.state.aiming, preferFirstPerson: false, delta: 0)
+        require(reopened.sight.direction == optic.sight.direction && reopened.optic == .tube,
+                "Saving a match with an open optic changed the aim.")
+        resumed.applyLook(Point(0, 2))
+        resumed.applyLook(Point(0, -0.01))
+        require(abs(resumed.state.pitch + resumed.player.viewOffset.y - 0.61) < 0.0001,
+                "Scope correction introduced a dead zone at the upper pitch limit.")
         simulation.fire(0, pitch: 0, camera: ShotCameraRequest(rig: rig, firstPerson: false))
         require(simulation.state.actors[1].health < 100, "The aimed TPS shot missed the target under the centered reticle.")
         guard case let .shot(fired)? = simulation.events.last else {
             require(false, "The shot did not emit its presentation event.")
             return
         }
-        require(fired.direction.x > 0.03 && fired.traces.count == 1,
+        require(fired.direction.x > 0.03 && fired.traces.count == 1 &&
+                abs(fired.direction.x - optic.sight.direction.x) < 0.0001 &&
+                abs(fired.direction.y - optic.sight.direction.y) < 0.0001,
                 "The shot did not converge from the player to the camera's target.")
+        simulation.perform(.aim)
+        require(simulation.player.sightOffset == nil, "Leaving an optic kept the shoulder correction.")
+        let restored = rig.update(arena: simulation.arena, subject: simulation.player, pitch: 0, aiming: false,
+                                  preferFirstPerson: false, delta: 1.0 / 60)
+        require(restored.sight.direction == shoulder.sight.direction && restored.position == shoulder.position,
+                "Toggling a sight introduced residual camera movement.")
 
         let wall = simulation.arena.cover[0]
         let eye = SIMD3(wall.position.x, Float(1.4), wall.position.y + wall.halfSize.y + 0.60)
@@ -326,7 +448,7 @@ struct SimulationSmoke {
                                preferFirstPerson: false, delta: 1.0 / 30)
         var aimed = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
                                preferFirstPerson: false, delta: 1.0 / 30)
-        require(aimed.scoped && aimed.firstPerson && aimed.hideFollowedBody && aimed.position == eye,
+        require(aimed.optic == .scope && aimed.firstPerson && aimed.hideFollowedBody && aimed.position == eye,
                 "TPS sniper zoom did not enter an eye-anchored optical view.")
         require(aimed.fieldOfView > 20.5 && aimed.fieldOfView < plain.fieldOfView,
                 "Sniper zoom did not transition toward the optical field of view.")
@@ -334,21 +456,21 @@ struct SimulationSmoke {
             aimed = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
                                preferFirstPerson: false, delta: 1.0 / 30)
         }
-        let direction = (aimed.focus - aimed.position) / 32
+        let direction = aimed.sight.direction
         require(abs(direction.y - sin(0.12)) < 0.0001 && abs(aimed.fieldOfView - 20.5) < 0.01,
                 "The scope center moved away from the actual shot axis.")
 
         var input = TouchInput()
         input.drag(Point(6, 8), sensitivity: 1, aiming: true, onFireButton: false)
         let aimDrag = input.takeLook()
-        input.drag(Point(6, 8), sensitivity: 1, aiming: true, scoped: true, onFireButton: true)
+        input.drag(Point(6, 8), sensitivity: 1, aiming: true, optic: .scope, onFireButton: true)
         let scopeDrag = input.takeLook()
         require(scopeDrag.x < aimDrag.x && scopeDrag.y < 0, "Scoped touch precision or downward fire drag failed.")
 
         actor.reload = 0.5
         let reloading = rig.update(arena: simulation.arena, subject: actor, pitch: 0.12, aiming: true,
                                    preferFirstPerson: false, delta: 1.0 / 30)
-        require(!reloading.scoped && !reloading.firstPerson, "Reload did not restore the selected TPS camera.")
+        require(reloading.optic == nil && !reloading.firstPerson, "Reload did not restore the selected TPS camera.")
 
         let right = ShotAcoustics.mix(origin: eye + SIMD3(17, 0, 0), listener: actor, local: false, occluded: false)
         let left = ShotAcoustics.mix(origin: eye + SIMD3(-17, 0, 0), listener: actor, local: false, occluded: true)

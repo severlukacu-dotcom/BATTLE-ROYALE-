@@ -132,14 +132,17 @@ final class Simulation {
         resolveMatch()
     }
 
-    func perform(_ action: MatchAction) {
+    func perform(_ action: MatchAction, sight: CameraSight? = nil) {
         guard player.alive, state.outcome == nil else { return }
         if player.parachute {
             if action == .jump { state.actors[0].verticalSpeed = -13 }
             return
         }
         switch action {
-        case .aim: state.aiming.toggle()
+        case .aim:
+            state.aiming.toggle()
+            let correction = state.aiming ? shoulderCorrection(through: sight) : nil
+            state.actors[0].sightOffset = correction
         case .jump:
             guard player.grounded, player.stance != .prone else { return }
             state.actors[0].stance = .standing
@@ -154,6 +157,7 @@ final class Simulation {
         case .swap:
             state.actors[0].selected = (player.selected + 1) % player.slots.count
             state.actors[0].reload = 0
+            if !player.equipped.firearm { state.actors[0].sightOffset = nil }
         case .interact:
             if let nearby { collect(nearby, actor: 0) }
         case .heal:
@@ -165,16 +169,40 @@ final class Simulation {
         }
     }
 
+    // Resolve shoulder parallax just once on entering the sight. Keep the
+    // resulting angles, never the target, so there is no automatic tracking.
+    private func shoulderCorrection(through sight: CameraSight?) -> Point? {
+        guard let sight, player.equipped.firearm else { return nil }
+        let eye = SIMD3(player.position.x, player.eye, player.position.y)
+        let aim = centeredAim(from: eye, through: sight, weapon: player.equipped)
+        guard !aim.blocked else { return nil }
+        let yaw = atan2(aim.direction.x, -aim.direction.z) - player.yaw
+        let pitch = asin(bounded(aim.direction.y, -1, 1)) - state.pitch
+        return Point(atan2(sin(yaw), cos(yaw)), pitch)
+    }
+
     func applyLook(_ change: Point) {
         guard change != .zero, player.alive, state.outcome == nil else { return }
         state.actors[0].yaw = (player.yaw + change.x).truncatingRemainder(dividingBy: .pi * 2)
-        state.pitch = bounded(state.pitch + change.y, -0.85, 0.62)
+        adjustPitch(by: change.y)
+    }
+
+    private func adjustPitch(by amount: Float) {
+        let next = state.pitch + amount
+        state.pitch = bounded(next, -0.85, 0.62)
+        guard player.viewOffset.y != 0 else { return }
+        // Trim correction at the pitch stops so reversing a swipe responds immediately.
+        let visible = next + player.viewOffset.y
+        if next != state.pitch || visible < -0.85 || visible > 0.62 {
+            let correction = bounded(visible, -0.85, 0.62) - state.pitch
+            state.actors[0].sightOffset?.y = correction
+        }
     }
 
     private func updatePlayer(_ delta: Float, _ controls: Controls) {
         applyLook(controls.look)
         var actor = player
-        let forward = facing(actor.yaw)
+        let forward = facing(actor.viewYaw)
         let right = Point(-forward.y, forward.x)
         let movement = right * controls.move.x - forward * controls.move.y
         let speed: Float = actor.parachute ? 10.5 : actor.stance.speed * (state.aiming ? 0.68 : 1)
@@ -273,6 +301,7 @@ final class Simulation {
                 }
             }
             actor.reload = 0
+            if !actor.equipped.firearm { actor.sightOffset = nil }
         }
         state.actors[index] = actor
         if state.config.mode != .training { state.drops.remove(at: dropIndex) }
@@ -366,7 +395,7 @@ final class Simulation {
         let visualDirection = SIMD3(heading.x * cos(elevation), sin(elevation), heading.y * cos(elevation))
         events.append(.shot(ShotVisual(actor: index, weapon: weapon, origin: from,
                                       direction: visualDirection, traces: traces)))
-        if index == 0 { state.pitch = bounded(state.pitch + stats.kick * focus, -0.85, 0.62) }
+        if index == 0 { adjustPitch(by: stats.kick * focus) }
     }
 
     private func rayImpact(from: SIMD3<Float>, direction: SIMD3<Float>, distance: Float,

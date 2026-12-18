@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(simd)
+import simd
+#endif
 
 struct CameraSight {
     let position: SIMD3<Float>
@@ -11,13 +14,23 @@ struct ShotCameraRequest {
 }
 
 struct MatchCameraFrame {
-    let position: SIMD3<Float>
-    let focus: SIMD3<Float>
+    let sight: CameraSight
+    let right: SIMD3<Float>
+    let up: SIMD3<Float>
     let fieldOfView: Float
     let firstPerson: Bool
-    let scoped: Bool
+    let optic: WeaponOptic?
     let hideFollowedBody: Bool
-    let sight: CameraSight
+    var position: SIMD3<Float> { sight.position }
+
+    #if canImport(simd)
+    // SceneKit looks down local -Z. Rebuild all three axes instead of rotating
+    // the previous frame toward the new target, which can carry roll across turns.
+    var transform: simd_float4x4 {
+        simd_float4x4(columns: (SIMD4(right, 0), SIMD4(up, 0),
+                                SIMD4(-sight.direction, 0), SIMD4(position, 1)))
+    }
+    #endif
 }
 
 struct MatchCamera {
@@ -31,39 +44,42 @@ struct MatchCamera {
 
     mutating func update(arena: Arena, subject: Actor, pitch: Float, aiming: Bool,
                          preferFirstPerson: Bool, delta: Float) -> MatchCameraFrame {
-        let scope = aiming && subject.equipped == .sniper && subject.reload <= 0 && subject.alive && !subject.parachute
-        let firstPerson = (preferFirstPerson || scope) && subject.alive && !subject.parachute
+        let canAim = subject.alive && !subject.parachute
+        let optic = aiming && canAim && subject.reload <= 0 ? subject.equipped.optic : nil
+        let firstPerson = (preferFirstPerson || optic != nil) && canAim
         let changedSubject = subjectID != subject.id
         let reset = changedSubject || wasFirstPerson != firstPerson
         subjectID = subject.id
         wasFirstPerson = firstPerson
 
         let eye = SIMD3(subject.position.x, subject.eye, subject.position.y)
-        let forward = facing(subject.yaw)
+        let offsetAngles = optic == nil ? Point.zero : subject.viewOffset
+        let forward = facing(subject.yaw + offsetAngles.x)
         let right = Point(-forward.y, forward.x)
-        let looking = subject.parachute ? max(-1.10, pitch - 0.24) : pitch
+        let looking = subject.parachute ? max(-1.10, pitch - 0.24) : bounded(pitch + offsetAngles.y, -0.85, 0.62)
         let cosine = cos(looking)
         let sine = sin(looking)
         let ray = SIMD3(forward.x * cosine, sine, forward.y * cosine)
+        let horizontal = SIMD3(right.x, 0, right.y)
+        let up = SIMD3(-forward.x * sine, cosine, -forward.y * sine)
 
-        let wantedFOV: Float = subject.parachute ? 72 : scope ? 20.5 : aiming ? 46 : 64
+        let wantedFOV: Float = subject.parachute ? 72 : optic?.fieldOfView ?? (aiming && !subject.equipped.firearm ? 46 : 64)
         let frame = bounded(delta, 0, 0.067)
         fieldOfView += (wantedFOV - fieldOfView) * (changedSubject ? 1 : 1 - exp(-16 * frame))
         let response: Float = reset ? 1 : 1 - exp(-13 * frame)
         let wantedHeight = subject.eye - subject.altitude
         eyeHeight += (wantedHeight - eyeHeight) * response
-        let anchor = scope ? eye : SIMD3(eye.x, subject.altitude + eyeHeight, eye.z)
+        let anchor = optic != nil ? eye : SIMD3(eye.x, subject.altitude + eyeHeight, eye.z)
 
         if firstPerson {
-            return MatchCameraFrame(position: anchor, focus: anchor + ray * 32, fieldOfView: fieldOfView,
-                                    firstPerson: true, scoped: scope, hideFollowedBody: true,
-                                    sight: CameraSight(position: anchor, direction: ray))
+            return MatchCameraFrame(sight: CameraSight(position: anchor, direction: ray), right: horizontal, up: up,
+                                    fieldOfView: fieldOfView, firstPerson: true, optic: optic, hideFollowedBody: true)
         }
 
         let normalArm: SIMD3<Float>
         if subject.parachute {
             normalArm = SIMD3(0.52, 3.25, 6.8)
-        } else if aiming {
+        } else if aiming && !subject.equipped.firearm {
             normalArm = SIMD3(0.48, 0.25, 1.95)
         } else {
             normalArm = SIMD3(0.74, subject.stance == .prone ? 0.48 : 0.56, 3.45)
@@ -93,9 +109,8 @@ struct MatchCamera {
         let position = anchor + direction * boom
         bodyHidden = !subject.parachute && boom < (!reset && bodyHidden ? 0.98 : 0.81)
 
-        return MatchCameraFrame(position: position, focus: position + ray * 32, fieldOfView: fieldOfView,
-                                firstPerson: false, scoped: false, hideFollowedBody: bodyHidden,
-                                sight: CameraSight(position: position, direction: ray))
+        return MatchCameraFrame(sight: CameraSight(position: position, direction: ray), right: horizontal, up: up,
+                                fieldOfView: fieldOfView, firstPerson: false, optic: nil, hideFollowedBody: bodyHidden)
     }
 
     private static func dot(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {

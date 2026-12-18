@@ -5,7 +5,7 @@ final class ArenaScene {
     let scene = SCNScene()
     let camera = SCNNode()
     private(set) var sight: CameraSight?
-    private(set) var scoped = false
+    private(set) var optic: WeaponOptic?
     private let arena: Arena
     private let landscape: ArenaLandscape
     private var cameraRig = MatchCamera()
@@ -17,6 +17,7 @@ final class ArenaScene {
     private var novas: [Int: SCNNode] = [:]
     private lazy var effects = BattleEffects(parent: dynamics)
     private let viewModel = SCNNode()
+    private let viewScale: Float = 0.56
     private var viewWeapon: WeaponModel?
     private var viewKick: Float = -10
 
@@ -79,7 +80,7 @@ final class ArenaScene {
         for event in events {
             switch event {
             case let .shot(shot):
-                let localFPS = (firstPerson || scoped) && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
+                let localFPS = (firstPerson || optic != nil) && shot.actor == 0 && viewer.id == 0 && viewer.alive && !viewer.parachute
                 let weapon = localFPS ? (viewModel.isHidden ? nil : viewWeapon) : actors[shot.actor].mountedWeapon
                 effects.shot(shot, weapon: weapon?.weapon == shot.weapon ? weapon : nil,
                              viewer: viewer, firstPerson: localFPS)
@@ -148,32 +149,39 @@ final class ArenaScene {
         }
 
         sight = frame.sight
-        scoped = frame.scoped
-        camera.simdPosition = frame.position
-        camera.simdLook(at: frame.focus)
+        optic = frame.optic
+        SCNTransaction.begin()
+        SCNTransaction.disableActions = true
+        camera.simdTransform = frame.transform
         camera.camera?.fieldOfView = CGFloat(frame.fieldOfView)
         renderViewWeapon(player, time: renderTime, interpolation: interpolation,
-                         visible: frame.firstPerson && !frame.scoped, aiming: aiming)
+                         visible: frame.firstPerson && optic != .scope)
+        SCNTransaction.commit()
     }
 
-    private func renderViewWeapon(_ player: Actor, time: Float, interpolation: Float, visible: Bool, aiming: Bool) {
+    private func renderViewWeapon(_ player: Actor, time: Float, interpolation: Float, visible: Bool) {
         viewModel.isHidden = !visible
         guard !viewModel.isHidden else { return }
         if viewWeapon?.weapon != player.equipped {
             viewWeapon?.root.removeFromParentNode()
             let newWeapon = WeaponModel(player.equipped, firstPerson: true)
-            newWeapon.root.scale = SCNVector3(0.56, 0.56, 0.56)
+            newWeapon.root.simdScale = SIMD3(repeating: viewScale)
             viewModel.addChildNode(newWeapon.root)
             viewWeapon = newWeapon
         }
         let motion = WeaponMotion.sample(player.equipped, reload: max(0, player.reload - interpolation),
                                          sinceShot: time - viewKick)
         viewWeapon?.pose(motion)
-        let bounce: Float = player.moving ? sin(time * 11.8) * (aiming ? 0.005 : 0.014) : 0
-        viewModel.position = SCNVector3(aiming ? 0.014 : 0.134,
-                                        (aiming ? -0.105 : -0.185) + bounce - motion.dip * 0.76,
-                                        -0.31 + motion.recoil * 0.079)
-        viewModel.eulerAngles = SCNVector3(motion.recoil * 0.17 + motion.tilt, aiming ? 0 : -0.042, motion.roll)
+        if let mount = optic?.mount {
+            // Only allow the model to slide along the sight axis during recoil.
+            viewModel.simdPosition = mount.cameraOffset(scale: viewScale, recoil: motion.recoil)
+            viewModel.eulerAngles = SCNVector3Zero
+        } else {
+            let bounce: Float = player.moving ? sin(time * 11.8) * 0.014 : 0
+            viewModel.position = SCNVector3(0.134, -0.185 + bounce - motion.dip * 0.76,
+                                            -0.31 + motion.recoil * 0.079)
+            viewModel.eulerAngles = SCNVector3(motion.recoil * 0.17 + motion.tilt, -0.042, motion.roll)
+        }
     }
 
     private func lootNode(_ drop: Drop) -> SCNNode {

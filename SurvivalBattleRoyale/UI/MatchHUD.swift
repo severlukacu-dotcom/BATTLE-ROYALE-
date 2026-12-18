@@ -12,11 +12,13 @@ struct MatchHUD: View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 320
             ZStack {
-                ArenaView(session: session).ignoresSafeArea()
-                TouchPad(kind: .look, session: session).ignoresSafeArea()
-                BattleReticle(overlay: session.aimOverlay, aiming: state.aiming)
+                ArenaView(session: session)
+                    .overlay {
+                        BattleReticle(overlay: session.aimOverlay, aiming: state.aiming)
+                            .allowsHitTesting(false)
+                    }
                     .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                TouchPad(kind: .look, session: session).ignoresSafeArea()
                 topHUD(compact: compact)
                     .frame(maxHeight: .infinity, alignment: .top)
                     .padding(.horizontal, 9)
@@ -218,15 +220,65 @@ private struct BattleReticle: View {
 
     var body: some View {
         ZStack {
-            if overlay.display.scoped {
-                lens.transition(.opacity)
+            if let optic = overlay.display.optic {
+                if optic == .scope {
+                    lens.transition(.opacity)
+                } else {
+                    illuminatedMark(optic)
+                }
             } else {
                 crosshair
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(.easeOut(duration: 0.13), value: overlay.display.scoped)
+        .animation(.easeOut(duration: 0.10), value: overlay.display.optic == .scope)
         .accessibilityHidden(true)
+    }
+
+    private func illuminatedMark(_ optic: WeaponOptic) -> some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let unit = min(size.width, size.height) / 390
+            let tint = overlay.display.blocked ? VIPTheme.gold : (optic == .reflex ? VIPTheme.mint : VIPTheme.red)
+            func circle(_ radius: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                       width: 2 * radius, height: 2 * radius))
+            }
+            var mark = Path()
+            func line(_ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) {
+                mark.move(to: CGPoint(x: center.x + a * unit, y: center.y + b * unit))
+                mark.addLine(to: CGPoint(x: center.x + c * unit, y: center.y + d * unit))
+            }
+            switch optic {
+            case .tube:
+                for sign: CGFloat in [-1, 1] {
+                    line(7 * sign, 0, 22 * sign, 0)
+                    line(0, 12 * sign, 0, 17 * sign)
+                }
+                line(-5, 9, 0, 5)
+                line(0, 5, 5, 9)
+            case .reflex:
+                for sign: CGFloat in [-1, 1] {
+                    line(6 * sign, 0, 11 * sign, 0)
+                    line(11 * sign, 0, 15 * sign, -5)
+                }
+            case .ring:
+                for quarter in 0..<4 {
+                    let angle = Double(quarter) * 90
+                    var arc = Path()
+                    arc.addArc(center: center, radius: 19 * unit, startAngle: .degrees(angle + 10),
+                               endAngle: .degrees(angle + 80), clockwise: false)
+                    mark.addPath(arc)
+                }
+            case .compact, .scope: break
+            }
+            context.stroke(mark, with: .color(.black.opacity(0.8)), lineWidth: 2.6)
+            context.stroke(mark, with: .color(tint), lineWidth: 1.25)
+            let dot: CGFloat = overlay.display.blocked ? 2.9 : 1.9
+            context.fill(circle(dot + 0.85), with: .color(.black.opacity(0.8)))
+            context.fill(circle(dot), with: .color(tint))
+            context.fill(circle(0.75), with: .color(.white))
+        }
     }
 
     private var lens: some View {
@@ -239,6 +291,13 @@ private struct BattleReticle: View {
             mask.addEllipse(in: aperture)
             context.fill(mask, with: .color(Color(red: 0.022, green: 0.032, blue: 0.041).opacity(0.97)),
                          style: FillStyle(eoFill: true))
+            let edge = radius * 0.067
+            let rim = Path(ellipseIn: aperture.insetBy(dx: -edge, dy: -edge))
+            let metal = Gradient(colors: [VIPTheme.muted.opacity(0.68), VIPTheme.panel, .black, VIPTheme.panel])
+            context.stroke(rim, with: .linearGradient(metal,
+                startPoint: CGPoint(x: aperture.minX, y: aperture.minY),
+                endPoint: CGPoint(x: aperture.maxX, y: aperture.maxY)), lineWidth: edge * 1.84)
+            context.stroke(rim, with: .color(.black.opacity(0.7)), style: StrokeStyle(lineWidth: edge, dash: [1, 3]))
             context.fill(glass, with: .radialGradient(Gradient(stops: [
                 .init(color: VIPTheme.mint.opacity(0.018), location: 0),
                 .init(color: VIPTheme.ink.opacity(0.037), location: 0.65),
@@ -345,7 +404,7 @@ private struct MiniMap: View {
             }
             let player = state.actors[0]
             let point = project(player.position)
-            let forward = facing(player.yaw)
+            let forward = facing(player.viewYaw)
             let right = Point(-forward.y, forward.x)
             let tip = CGPoint(x: point.x + CGFloat(forward.x) * 5, y: point.y + CGFloat(forward.y) * 5)
             var arrow = Path()

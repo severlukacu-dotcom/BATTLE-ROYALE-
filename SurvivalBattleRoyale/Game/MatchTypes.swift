@@ -131,6 +131,8 @@ struct Actor: Codable, Identifiable {
     var position: Point
     var spawn: Point
     var yaw: Float = 0
+    // Optional so matches saved before weapon optics still decode.
+    var sightOffset: Point?
     var altitude: Float = 0
     var verticalSpeed: Float = 0
     var parachute = false
@@ -153,6 +155,10 @@ struct Actor: Codable, Identifiable {
     var grounded: Bool { !parachute && verticalSpeed == 0 }
     var equipped: Weapon { slots[selected].weapon }
     var eye: Float { altitude + stance.height * 0.84 }
+    var viewOffset: Point {
+        alive && !parachute && reload <= 0 && equipped.firearm ? (sightOffset ?? .zero) : .zero
+    }
+    var viewYaw: Float { yaw + viewOffset.x }
 }
 
 struct Zone: Codable {

@@ -16,12 +16,28 @@ Tại sảnh, chọn nhân vật Atlas, Ember hoặc Ion. Vuốt mô hình 3D tr
 
 - Dùng joystick trái để di chuyển. Vuốt sân trống để xoay camera. Có thể di chuyển, xoay và bắn cùng lúc bằng nhiều ngón.
 - Bấm **Lao xuống** khi đang treo dù. Trên mặt đất, dùng **Ngồi**, **Nằm** hoặc **Nhảy**. Bấm lại nút tư thế để đứng. Nhân vật khuỵu gối khi ngồi, chống tay khi xuống nằm, co gối giữa cú nhảy và chùng chân khi tiếp đất.
-- Giữ nút bắn và kéo chính ngón đó xuống để ghìm tâm. Kéo ngang để xoay hướng trong lúc bắn. Bạn có thể đồng thời dùng joystick bằng ngón khác. Dùng **Ngắm** để thu hẹp FOV. Nút **TPS/FPS** đổi góc nhìn.
+- Giữ nút bắn và kéo chính ngón đó xuống để ghìm tâm. Kéo ngang để xoay hướng trong lúc bắn. Bạn có thể đồng thời dùng joystick bằng ngón khác. Bấm **Ngắm** để nhìn qua kính của súng đang cầm, bấm lại để thoát. Nút **TPS/FPS** đổi góc nhìn khi ngoài ống ngắm.
 - Bấm tên món đồ khi ở gần để nhặt. Đổi giữa gậy cận chiến và tối đa hai món trang bị. Bấm **Nạp đạn** để nạp băng đạn hoặc quả cầu Nova kế tiếp.
 - Bấm **Hồi** khi có túi hồi phục. Thanh trắng là máu, thanh xanh là giáp. Bản đồ mini hiển thị hướng người chơi, đồng đội và vòng bo.
 - Game tự tạm dừng và lưu khi iOS đưa ứng dụng ra nền. **Lưu và về trang chính** cho phép thoát giữa trận. **Tiếp tục trận** khôi phục vị trí, bot, trang bị và vòng bo. Game cũng lưu mỗi 5 giây và giữ lịch sử 30 trận trên thiết bị.
 
 Kho đồ hiển thị bảy loại trang bị và thông số trong game. AR, sniper, SMG, shotgun, pistol, Nova Orb và Arc Baton có thông số, mô hình, chuyển động và âm thanh riêng. Mặc định game chạy ở mục tiêu 30 FPS. Có thể chọn mục tiêu 60 FPS trong Cài đặt. Hiệu năng thực tế phụ thuộc thiết bị.
+
+## Camera và kính ngắm bản 1.6
+
+Camera giữ đường chân trời ngang khi xoay nhiều vòng, kể cả lúc sát tường. Khi vuốt ngang trên nền trận đấu, game bỏ qua độ lệch dọc nhỏ của ngón tay. Vuốt chéo hoặc dọc để đổi độ cao hướng nhìn. Thao tác trên nút bắn vẫn nhận cả những chuyển động nhỏ để ghìm tâm.
+
+Từ cả TPS và FPS, bấm **Ngắm** để nhìn theo trục kính. Khi chuyển từ góc nhìn qua vai, game căn theo điểm giữa màn hình một lần nếu đường ngắm thông thoáng. Tâm ngắm vẫn nằm giữa khung hình khi di chuyển hoặc khi Ultra đổi độ phân giải. Độ giật và độ tản đạn của từng súng vẫn được áp dụng. Lúc thay đạn, camera tạm về góc nhìn đã chọn và tự mở lại kính khi nạp xong nếu bạn vẫn bật **Ngắm**.
+
+| Súng | Kiểu ngắm | Góc nhìn dọc |
+| --- | --- | --- |
+| Kestrel AR | Kính ống tròn với vạch đỏ | 36° |
+| Meridian S9 | Kính phóng đại toàn màn hình với thước chia | 20,5° |
+| Pulse SMG | Kính cửa sổ rộng với dấu ngắm xanh | 46° |
+| Breaker SG | Vòng tròn đứt đoạn | 51° |
+| Vector P7 | Kính nhỏ với chấm đỏ | 48° |
+
+Trong **Training Mode**, thử xoay sát tường, đổi súng khi ngắm, vừa di chuyển vừa bắn, rồi lưu và tiếp tục giữa lúc đang ngắm. Bản lưu trước phiên bản 1.6 vẫn dùng được.
 
 ## Đồ họa bản 1.2
 

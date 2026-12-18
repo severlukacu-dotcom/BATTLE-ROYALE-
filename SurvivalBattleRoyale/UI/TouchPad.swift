@@ -71,7 +71,7 @@ struct TouchPad: UIViewRepresentable {
             previous = touch.location(in: kind == .joystick ? self : nil)
             switch kind {
             case .joystick: move(to: previous)
-            case .look: break
+            case .look: session?.beginLook()
             case .fire: session?.firing(true)
             }
         }
